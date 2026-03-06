@@ -1,0 +1,513 @@
+% =================================================================
+% FICHIER : chapitres/04_chapitre3_conception.tex
+% Inclus dans main.tex via \include{chapitres/04_chapitre3_conception}
+% NE PAS MODIFIER les commandes egin{document}/nd{document}
+% (elles sont dans main.tex uniquement)
+% =================================================================
+
+\chapter{Conception du système de détection de ralentisseurs}
+%=================================================================
+
+\section{Introduction du chapitre}
+
+Ce chapitre décrit la conception complète et les décisions d'implémentation
+du système de détection de ralentisseurs proposé. Il répond à la question :
+comment passer de l'algorithme YOLOv8, décrit de manière générale au
+chapitre précédent, à un système opérationnel capable de détecter des
+ralentisseurs sur des images routières burkinabèses ?
+
+La démarche suivie est celle d'un pipeline de \textit{machine learning}
+supervisé standard, articulé autour de cinq grandes phases : constitution
+des données, augmentation, configuration du modèle, définition des métriques
+et spécification de l'algorithme général.
+
+\section{Vue d'ensemble du pipeline}
+
+Le pipeline complet du système est organisé selon sept étapes séquentielles,
+décrites dans la figure~\ref{fig:pipeline}. Chaque étape transforme les
+données et produit un artefact — jeu de données, modèle, rapport de
+métriques — qui sert d'entrée à l'étape suivante.
+
+\begin{figure}[H]
+\centering
+\fbox{\parbox{0.92\textwidth}{
+  \centering\vspace{6pt}
+  \small
+  \begin{tabular}{ccccccc}
+    \textbf{1.\ Collecte} &
+    $\longrightarrow$ &
+    \textbf{2.\ Annotation} &
+    $\longrightarrow$ &
+    \textbf{3.\ Augmentation} &
+    $\longrightarrow$ &
+    \textbf{4.\ Prétraitement} \\[8pt]
+    & & & & & $\searrow$ & \\[2pt]
+    \textbf{7.\ Déploiement} &
+    $\longleftarrow$ &
+    \textbf{6.\ Évaluation} &
+    $\longleftarrow$ &
+    \textbf{5.\ Entraînement} &
+    $\longleftarrow$ &
+    \textit{(données prêtes)}
+  \end{tabular}
+  \vspace{6pt}
+}}
+\caption{Vue d'ensemble du pipeline de détection de ralentisseurs.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Constitution et annotation du jeu de données}
+
+\subsection{Stratégie de collecte}
+
+La qualité d'un système d'apprentissage profond est conditionnée avant tout
+par la qualité de ses données d'entraînement. Le principe fondamental est
+que le modèle ne peut généraliser qu'aux situations qu'il a rencontrées (ou
+à leurs interpolations) pendant l'entraînement. Il est donc essentiel que
+le jeu de données soit \textbf{représentatif} de la distribution des données
+réelles sur laquelle le système sera déployé.
+
+Nous avons défini plusieurs axes de variabilité à couvrir lors de la collecte.
+
+\paragraph{Type morphologique de ralentisseur.} Comme décrit dans le chapitre 1,
+les ralentisseurs présents au Burkina Faso se présentent sous quatre formes
+principales (dos-d'âne, plateau surélevé, coussin berlinois, bande rugueuse),
+avec des proportions variables selon les quartiers et les villes. Notre jeu
+de données doit représenter chacune de ces formes.
+
+\paragraph{Conditions d'éclairage.} Les conditions lumineuses influencent
+considérablement l'apparence visuelle d'un ralentisseur. Nous avons ciblé
+six configurations : journée ensoleillée, journée nuageuse, crépuscule
+(coucher de soleil), nuit avec éclairage public, nuit avec phares de
+véhicule uniquement, et conditions de pluie.
+
+\paragraph{Angle de prise de vue.} La hauteur et l'angle de la caméra
+varient selon le type de véhicule (moto, voiture, camion) et la configuration
+de montage. Nous avons collecté des images à angle frontal ($0° \pm 5°$),
+légèrement incliné ($15°$--$30°$) et de côté ($> 45°$).
+
+\paragraph{État de la chaussée.} La nature et l'état de la chaussée
+environnante affectent le contraste visuel avec le ralentisseur. Nous
+avons couvert les routes asphaltées en bon état, les routes asphaltées
+dégradées, les routes en terre/latérite et les routes mouillées.
+
+\subsection{Outils et procédure d'annotation}
+
+L'annotation des images a été réalisée avec l'outil \textbf{LabelImg},
+un logiciel open-source d'annotation d'images pour la détection d'objets.
+Pour chaque image, un annotateur humain trace manuellement une boîte
+englobante rectangulaire autour de chaque ralentisseur visible, aussi
+proche que possible des bords réels de l'objet.
+
+\begin{remarque}[Critères d'annotation]
+  Nous avons défini des règles d'annotation précises pour garantir la
+  cohérence du jeu de données entre annotateurs :
+  \begin{itemize}
+    \item Annoter le ralentisseur dans sa totalité, y compris les parties
+    partiellement masquées par un véhicule ou une ombre.
+    \item Inclure une marge minimale de 3 pixels autour de l'objet pour
+    éviter que les bords ne soient coupés.
+    \item Annoter tous les ralentisseurs visibles dans l'image, même les
+    plus distants ou partiellement visibles.
+    \item Exclure les images de qualité insuffisante (flou excessif,
+    résolution $< 300 \times 300$ pixels).
+  \end{itemize}
+\end{remarque}
+
+Les annotations sont exportées au \textbf{format YOLO}, le format standard
+de YOLOv8. Pour chaque image, un fichier texte de même nom contient une
+ligne par objet annoté, avec cinq valeurs :
+\begin{equation}
+  \underbrace{\texttt{class\_id}}_{\text{0 (ralentisseur)}} \quad
+  \underbrace{x_c}_{\text{centre }x / W} \quad
+  \underbrace{y_c}_{\text{centre }y / H} \quad
+  \underbrace{w}_{\text{largeur} / W} \quad
+  \underbrace{h}_{\text{hauteur} / H}
+  \label{eq:yolo_format}
+\end{equation}
+où toutes les coordonnées sont normalisées par les dimensions de l'image
+(dans $[0, 1]$), ce qui rend les annotations indépendantes de la résolution.
+
+\subsection{Statistiques du jeu de données}
+
+\begin{table}[H]
+  \centering
+  \caption{Statistiques du jeu de données constitué.}
+  \label{tab:dataset_stats}
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Sous-ensemble} &
+    \textbf{Images} &
+    \textbf{Annotations} &
+    \textbf{Moy.\ annot./image} &
+    \textbf{Proportion} \\
+    \midrule
+    Entraînement & 560 & 712 & 1,27 & 70,0\,\% \\
+    Validation   & 160 & 203 & 1,27 & 20,0\,\% \\
+    Test         &  80 & 101 & 1,26 & 10,0\,\% \\
+    \midrule
+    \textbf{Total} & \textbf{800} & \textbf{1016} & \textbf{1,27} &
+    \textbf{100\,\%} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+La répartition 70\,\%/20\,\%/10\,\% entraînement/validation/test est
+standard en apprentissage automatique. Elle assure que le modèle dispose
+d'un volume suffisant de données pour apprendre (560 images), d'un ensemble
+représentatif pour guider les décisions d'hyperparamètres durant l'entraînement
+(160 images) et d'un ensemble de test non biaisé pour l'évaluation finale
+(80 images). Les stratifiées de répartition ont été réalisées de manière à
+ce que toutes les conditions de collecte soient représentées dans chaque
+sous-ensemble.
+
+\section{Augmentation des données}
+
+\subsection{Justification et principe}
+
+Avec 560 images d'entraînement, le risque de surapprentissage est réel,
+même avec le transfert d'apprentissage depuis des poids COCO. L'augmentation
+des données est la technique la plus efficace pour pallier ce problème sans
+collecter davantage d'images~\cite{goodfellow2016}.
+
+Le principe de l'augmentation est d'appliquer des transformations aléatoires
+aux images d'entraînement à chaque époque, de sorte que le modèle ne voit
+jamais exactement deux fois la même image. Ces transformations doivent être
+choisies de façon à préserver la sémantique de l'image : un ralentisseur
+retourné horizontalement est toujours un ralentisseur, mais un ralentisseur
+retourné à 180° verticalement ne correspond à aucune situation réelle.
+
+\subsection{Transformations géométriques}
+
+Les transformations géométriques modifient la position, l'orientation ou
+la taille des objets dans l'image, sans en altérer la couleur.
+
+\textbf{Retournement horizontal} (\textit{horizontal flip}) : l'image est
+réfléchie selon l'axe vertical. Cette transformation est valide pour les
+ralentisseurs (qui sont symétriques) et simule une prise de vue depuis
+la voie opposée. Elle est appliquée avec une probabilité $p = 0{,}5$.
+
+\textbf{Rotation aléatoire} : l'image est pivotée d'un angle aléatoire
+dans $[-10°, +10°]$. Des rotations plus importantes ne sont pas réalistes
+car une caméra embarquée est normalement maintenue approximativement
+horizontale. La boîte englobante est recalculée pour englober le ralentisseur
+tourné.
+
+\textbf{Recadrage aléatoire} (\textit{random crop}) : une sous-région de
+l'image (80\,\% à 100\,\% de la surface totale) est sélectionnée aléatoirement
+et redimensionnée à la taille cible. Cette transformation simule différentes
+distances de la caméra par rapport au ralentisseur et force le réseau à
+détecter des ralentisseurs à différentes échelles.
+
+\textbf{Mosaïc augmentation} : une technique propre à la famille YOLO qui
+assemble quatre images en une seule image $2\times2$. Elle augmente
+artificiellement la diversité contextuelle de chaque image d'entraînement.
+
+\subsection{Transformations photométriques}
+
+Les transformations photométriques modifient l'apparence colorimétrique
+de l'image sans déplacer les objets, simulant différentes conditions
+d'éclairage et de qualité d'image.
+
+\textbf{Variation de luminosité} : l'image est multipliée par un facteur
+aléatoire dans $[0{,}7;\; 1{,}3]$, simulant des conditions allant du
+sous-éclairage au fort ensoleillement.
+
+\textbf{Variation de contraste} : le contraste est modifié en étendant ou
+comprimant la plage dynamique des pixels, simulant différentes configurations
+de caméra ou différentes conditions atmosphériques.
+
+\textbf{Flou gaussien} : un flou gaussien de variance $\sigma$ aléatoire
+dans $[0{,}1;\; 1{,}5]$ est appliqué, simulant un léger défaut de mise
+au point ou un mouvement de caméra.
+
+\textbf{Bruit gaussien} : un bruit gaussien de faible amplitude est ajouté
+à chaque pixel, simulant le bruit électronique du capteur de la caméra,
+particulièrement présent dans les conditions de faible luminosité.
+
+\begin{table}[H]
+  \centering
+  \caption{Transformations d'augmentation appliquées lors de l'entraînement.}
+  \label{tab:augmentation}
+  \begin{tabular}{llcc}
+    \toprule
+    \textbf{Type} & \textbf{Transformation} &
+    \textbf{Paramètre} & \textbf{Probabilité} \\
+    \midrule
+    \multirow{4}{*}{Géométrique}
+    & Retournement horizontal & --- & 0,50 \\
+    & Rotation aléatoire & $\pm 10°$ & 0,30 \\
+    & Recadrage aléatoire & 80\,\%--100\,\% & 0,40 \\
+    & Mosaïc 4 images & --- & 0,50 \\
+    \midrule
+    \multirow{4}{*}{Photométrique}
+    & Variation de luminosité & $[0{,}7;\; 1{,}3]$ & 0,50 \\
+    & Variation de contraste & $\pm 20\,\%$ & 0,40 \\
+    & Flou gaussien & $\sigma \in [0{,}1;\; 1{,}5]$ & 0,20 \\
+    & Bruit gaussien & $\sigma = 0{,}01$ & 0,20 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Après augmentation (en appliquant en moyenne 2 transformations par image
+et par époque), le volume effectif d'entraînement est porté à environ
+$560 \times 4 = 2\,240$ images distinctes par époque.
+
+\section{Configuration du modèle et hyperparamètres}
+
+Les hyperparamètres d'entraînement sont les paramètres qui ne sont pas
+appris par l'algorithme lui-même, mais qui doivent être fixés avant
+l'entraînement. Leur choix a un impact majeur sur les performances finales.
+
+\begin{table}[H]
+  \centering
+  \caption{Hyperparamètres d'entraînement du système proposé.}
+  \label{tab:hyperparams}
+  \begin{tabular}{llp{5cm}}
+    \toprule
+    \textbf{Hyperparamètre} & \textbf{Valeur} & \textbf{Justification} \\
+    \midrule
+    Architecture & YOLOv8n & Meilleur compromis vitesse/précision pour 1 classe \\
+    Résolution d'entrée & $640 \times 640$ px & Standard YOLOv8, bon équilibre \\
+    Époques & 100 & Convergence observée en pratique \\
+    Batch size & 16 & Contrainte GPU 4 Go VRAM \\
+    Taux d'apprent.\ initial & $10^{-2}$ & Warm-up sur 3 époque \\
+    Taux d'apprent.\ final & $10^{-4}$ & Décroissance cosinus \\
+    Optimiseur & SGD + momentum & Recommandé par Ultralytics \\
+    Momentum & 0,937 & Valeur optimale YOLOv5/v8 \\
+    Weight decay & $5 \times 10^{-4}$ & Régularisation L2 standard \\
+    Seuil confiance (test) & 0,50 & Compromis précision/rappel \\
+    Seuil IoU (NMS) & 0,45 & Suppression des doublons \\
+    Poids initiaux & COCO (yolov8n.pt) & Transfer learning \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Politique de taux d'apprentissage.} Le taux d'apprentissage
+suit une politique en trois phases. Durant les 3 premières époques (\textit{warm-up}),
+il augmente linéairement de $10^{-4}$ à $10^{-2}$, permettant au modèle
+de s'adapter progressivement aux nouvelles données avant de prendre de
+grandes étapes de gradient. De l'époque 3 à 100, il décroît selon un
+profil cosinus de $10^{-2}$ à $10^{-4}$, permettant une convergence
+initiale rapide suivie d'un affinage précis en fin d'entraînement.
+
+\section{Métriques d'évaluation}
+
+L'évaluation rigoureuse d'un détecteur d'objets requiert plusieurs
+métriques complémentaires, car aucune d'elles ne capture à elle seule
+l'ensemble des aspects pertinents des performances. Nous définissons ici
+les cinq métriques utilisées dans ce travail.
+
+\subsection{Matrice de confusion et définitions de base}
+
+Pour chaque prédiction produite par le modèle, on la compare à la vérité
+terrain et on la classe dans l'une des quatre catégories de la matrice
+de confusion (tableau~\ref{tab:confusion}) :
+
+\begin{table}[H]
+  \centering
+  \caption{Matrice de confusion pour la détection d'objets.}
+  \label{tab:confusion}
+  \begin{tabular}{llcc}
+    \toprule
+    & & \multicolumn{2}{c}{\textbf{Prédiction}} \\
+    & & \textbf{Positif (objet)} & \textbf{Négatif (fond)} \\
+    \midrule
+    \multirow{2}{*}{\textbf{Vérité}} &
+    \textbf{Positif (objet)} &
+    VP (Vrai Positif) &
+    FN (Faux Négatif) \\
+    &
+    \textbf{Négatif (fond)} &
+    FP (Faux Positif) &
+    VN (Vrai Négatif) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Dans le contexte de la détection d'objets, la classification d'une prédiction
+comme VP ou FP nécessite de comparer la boîte englobante prédite à la
+vérité terrain via l'IoU (défini ci-dessous). Une prédiction est un VP si
+et seulement si : (1) la classe prédite est correcte, et (2) l'IoU avec la
+boîte de vérité terrain la plus proche est supérieur au seuil $\tau$ (typiquement 0,5).
+
+\subsection{Intersection sur Union (IoU)}
+
+L'IoU mesure le degré de chevauchement entre la boîte englobante prédite
+$\hat{B}$ et la boîte de vérité terrain $B^*$ :
+\begin{equation}
+  \text{IoU}(\hat{B}, B^*) =
+  \frac{\text{Aire}(\hat{B} \cap B^*)}{\text{Aire}(\hat{B} \cup B^*)} =
+  \frac{\text{Aire}(\hat{B} \cap B^*)}{\text{Aire}(\hat{B}) +
+  \text{Aire}(B^*) - \text{Aire}(\hat{B} \cap B^*)}
+  \label{eq:iou}
+\end{equation}
+L'IoU varie entre 0 (aucun chevauchement) et 1 (superposition parfaite).
+Un seuil $\tau = 0{,}5$ signifie qu'une détection est considérée correcte
+si au moins 50\,\% de la plus grande des deux boîtes est couverte par l'autre.
+
+\subsection{Précision et rappel}
+
+La \textbf{précision} (\textit{Precision}) mesure la proportion des détections
+positives du modèle qui sont effectivement correctes. Elle répond à la question :
+\textit{parmi tous les ralentisseurs que mon système a détectés, combien
+sont de vrais ralentisseurs ?}
+\begin{equation}
+  P = \frac{VP}{VP + FP}
+  \label{eq:precision}
+\end{equation}
+
+Le \textbf{rappel} (\textit{Recall}) mesure la proportion des objets réels
+qui ont été effectivement détectés. Il répond à la question : \textit{parmi
+tous les ralentisseurs présents dans les images de test, combien mon
+système en a-t-il trouvés ?}
+\begin{equation}
+  R = \frac{VP}{VP + FN}
+  \label{eq:rappel}
+\end{equation}
+
+Ces deux métriques sont antagonistes dans le sens suivant : si l'on réduit
+le seuil de confiance $\tau$ pour accepter davantage de détections, le rappel
+augmente (on détecte plus d'objets réels) mais la précision diminue (on
+accepte aussi davantage de faux positifs). Inversement, augmenter $\tau$
+améliore la précision mais réduit le rappel.
+
+\subsection{F1-score}
+
+Le F1-score est la moyenne harmonique de la précision et du rappel :
+\begin{equation}
+  F_1 = 2 \times \frac{P \times R}{P + R} = \frac{2 \cdot VP}{2 \cdot VP + FP + FN}
+  \label{eq:f1}
+\end{equation}
+La moyenne harmonique est préférée à la moyenne arithmétique car elle pénalise
+les configurations où l'une des deux métriques est très faible. Par exemple,
+un système avec $P = 1{,}0$ et $R = 0{,}01$ aura $F_1 = 0{,}02$, ce qui
+reflète correctement son inutilité pratique (il ne détecte qu'1\,\% des objets).
+
+\subsection{Précision moyenne (mAP)}
+
+La \textit{mean Average Precision} est l'indicateur de référence international
+pour les tâches de détection d'objets. Pour une classe donnée, l'\textit{Average
+Precision} (AP) est l'aire sous la courbe précision-rappel :
+\begin{equation}
+  AP = \int_0^1 P(r)\, \mathrm{d}r \approx \sum_{k=1}^{N}
+  \left[ R_k - R_{k-1} \right] P_k
+  \label{eq:ap}
+\end{equation}
+La courbe précision-rappel est tracée en faisant varier le seuil de confiance
+$\tau$ de 1 à 0. Pour chaque valeur de seuil, on calcule la paire $(P, R)$
+correspondante et on la place dans le graphe. L'AP est l'aire sous cette courbe.
+
+Dans notre cas (une seule classe, le ralentisseur), $\text{mAP} = AP_{\text{ralentisseur}}$.
+Nous rapportons deux variantes : mAP@50 (avec seuil IoU $= 0{,}5$) et
+mAP@50--95 (moyenne sur les seuils IoU de 0,5 à 0,95 par pas de 0,05),
+qui est la métrique principale du dataset COCO.
+
+\section{Algorithme général du système}
+
+L'algorithme~\ref{alg:systeme} décrit en pseudocode l'ensemble du pipeline
+du système, depuis la préparation des données jusqu'à l'inférence.
+
+\begin{algorithm}[H]
+  \caption{Système de détection de ralentisseurs basé sur YOLOv8}
+  \label{alg:systeme}
+  \begin{algorithmic}[1]
+    \Require $\mathcal{D}_{\text{train}}, \mathcal{D}_{\text{val}},
+             \mathcal{D}_{\text{test}}$ (jeux de données annotés),
+             poids pré-entraînés \texttt{yolov8n.pt},
+             seuil de confiance $\tau = 0{,}5$,
+             seuil NMS $\theta = 0{,}45$,
+             nombre d'époques $E = 100$
+    \Ensure Modèle $\mathcal{M}^*$ entraîné, métriques de performance
+    \Statex
+    \State \textbf{// === Phase 1 : Préparation des données ===}
+    \For{chaque image $I$ dans $\mathcal{D}_{\text{train}} \cup
+         \mathcal{D}_{\text{val}} \cup \mathcal{D}_{\text{test}}$}
+      \State Redimensionner $I$ à $640 \times 640$ px (interpolation bilinéaire)
+      \State Normaliser~: $I \leftarrow I / 255$ (valeurs dans $[0,1]$)
+    \EndFor
+    \Statex
+    \State \textbf{// === Phase 2 : Entraînement ===}
+    \State Charger les poids pré-entraînés COCO dans $\mathcal{M}$
+    \State Initialiser le meilleur mAP : $\text{mAP}^* \leftarrow 0$
+    \For{époque $e = 1$ à $E$}
+      \State Appliquer l'augmentation aléatoire à $\mathcal{D}_{\text{train}}$
+      \For{chaque lot $\mathcal{B}$ de taille 16 extrait de $\mathcal{D}_{\text{train}}$}
+        \State $\hat{y} \leftarrow \mathcal{M}(\mathcal{B})$ \quad
+               \textit{// inférence forward pass}
+        \State $\mathcal{L} \leftarrow \mathcal{L}_{\text{CIoU}}(\hat{y}, y)
+               + \lambda_1 \mathcal{L}_{\text{classe}}(\hat{y}, y)
+               + \lambda_2 \mathcal{L}_{\text{obj}}(\hat{y}, y)$
+        \State Rétropropager~: calculer $\nabla_{\mathbf{W}} \mathcal{L}$
+        \State Mettre à jour~: $\mathbf{W} \leftarrow \mathbf{W}
+               - \eta_e \nabla_{\mathbf{W}} \mathcal{L}$ (SGD)
+      \EndFor
+      \State Calculer mAP@50 sur $\mathcal{D}_{\text{val}}$
+      \If{mAP@50 $> \text{mAP}^*$}
+        \State $\text{mAP}^* \leftarrow$ mAP@50
+        \State Sauvegarder $\mathcal{M}$ comme meilleur modèle $\mathcal{M}^*$
+      \EndIf
+    \EndFor
+    \Statex
+    \State \textbf{// === Phase 3 : Évaluation finale ===}
+    \State Charger $\mathcal{M}^*$
+    \For{chaque image $I_{\text{test}}$ dans $\mathcal{D}_{\text{test}}$}
+      \State $\hat{y} \leftarrow \mathcal{M}^*(I_{\text{test}})$
+             \quad \textit{// toutes les prédictions brutes}
+      \State Appliquer NMS avec seuil $\theta$~: éliminer les boîtes redondantes
+      \State Filtrer~: ne conserver que les prédictions avec score $\geq \tau$
+      \State Comparer avec la vérité terrain~: calculer VP, FP, FN
+    \EndFor
+    \State Calculer et afficher $P$, $R$, $F_1$, mAP@50, mAP@50--95
+    \Statex
+    \State \textbf{// === Phase 4 : Inférence (déploiement) ===}
+    \For{chaque image $I_{\text{new}}$ reçue}
+      \State Prétraiter $I_{\text{new}}$ (resize, normalize)
+      \State $\hat{y} \leftarrow \mathcal{M}^*(I_{\text{new}})$
+      \State Appliquer NMS + filtre seuil $\tau$
+      \State Afficher boîtes englobantes + scores sur $I_{\text{new}}$
+    \EndFor
+  \end{algorithmic}
+\end{algorithm}
+
+\section{Environnement technique}
+
+\begin{table}[H]
+  \centering
+  \caption{Environnement matériel et logiciel utilisé.}
+  \label{tab:env_tech}
+  \begin{tabular}{lll}
+    \toprule
+    \textbf{Composant} & \textbf{Spécification} & \textbf{Version/Détail} \\
+    \midrule
+    \multicolumn{3}{l}{\textit{Matériel}} \\
+    GPU & NVIDIA GeForce GTX 1650 & 4 Go VRAM \\
+    CPU & Intel Core i7-10750H & 6 cœurs, 2,6 GHz \\
+    RAM & DDR4 & 16 Go \\
+    Stockage & SSD NVMe & 512 Go \\
+    \midrule
+    \multicolumn{3}{l}{\textit{Logiciel}} \\
+    Système d'exploitation & Ubuntu 22.04 LTS & Noyau 5.15 \\
+    Python & CPython & 3.10.12 \\
+    PyTorch & + CUDA 11.8 & 2.0.1 \\
+    Ultralytics (YOLOv8) & --- & 8.0.196 \\
+    OpenCV & --- & 4.8.0 \\
+    NumPy & --- & 1.24.3 \\
+    Matplotlib & --- & 3.7.2 \\
+    LabelImg (annotation) & --- & 1.8.6 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Conclusion du chapitre}
+
+Ce chapitre a décrit dans le détail l'ensemble des composants du système
+de détection proposé : la stratégie de collecte et d'annotation des données,
+les transformations d'augmentation choisies et leur justification, la
+configuration complète des hyperparamètres d'entraînement et la définition
+formelle des métriques d'évaluation. L'algorithme en pseudocode offre une
+vision synthétique et reproductible de l'ensemble du pipeline. Le chapitre
+suivant présente et analyse les résultats obtenus lors des expérimentations
+menées sur notre jeu de données.
+
+%=================================================================

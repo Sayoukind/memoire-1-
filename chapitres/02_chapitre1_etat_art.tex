@@ -1,0 +1,653 @@
+% =================================================================
+% FICHIER : chapitres/02_chapitre1_etat_art.tex
+% Inclus dans main.tex via \include{chapitres/02_chapitre1_etat_art}
+% NE PAS MODIFIER les commandes egin{document}/nd{document}
+% (elles sont dans main.tex uniquement)
+% =================================================================
+
+\chapter{Problématique et état de l'art}
+%=================================================================
+
+\section{Introduction du chapitre}
+
+Le présent chapitre a pour vocation d'établir les fondements conceptuels
+sur lesquels repose l'ensemble de ce mémoire. Sa lecture doit permettre
+à un lecteur familier de l'informatique, mais pas nécessairement expert
+en apprentissage profond, de comprendre l'origine, les enjeux et les
+bases théoriques des méthodes utilisées dans les chapitres suivants.
+
+Nous procédons selon la démarche suivante : partir du problème concret
+(la sécurité routière et ses enjeux), remonter aux solutions technologiques
+disponibles (l'apprentissage profond et ses fondements), puis analyser
+ce qui a déjà été fait par d'autres chercheurs (la revue de littérature)
+pour identifier ce que notre travail apporte de nouveau.
+
+\section{La sécurité routière et les ralentisseurs}
+
+\subsection{Les enjeux de la sécurité routière en Afrique}
+
+La sécurité routière est définie comme l'ensemble des mesures visant à
+réduire le risque d'accident de la route et leurs conséquences en termes
+de pertes humaines et matérielles. Elle constitue aujourd'hui une priorité
+de santé publique internationale reconnue par les Nations Unies, qui ont
+déclaré la période 2021--2030 \textit{Décennie d'action pour la sécurité
+routière}.
+
+En Afrique, la situation est particulièrement préoccupante pour plusieurs
+raisons structurelles. D'abord, les réseaux routiers sont souvent vétustes
+et insuffisamment entretenus, avec des chaussées dégradées, une signalisation
+horizontale et verticale insuffisante, et un éclairage public inexistant sur
+de nombreux tronçons. Ensuite, le parc automobile est majoritairement composé
+de véhicules anciens dont les systèmes de sécurité active et passive sont
+obsolètes. Enfin, les comportements de conduite à risque, excès de vitesse,
+non-respect des règles de priorité, conduite sous l'emprise de substances,
+sont fréquents dans un contexte de faible application des réglementations.
+
+\subsection{Le ralentisseur comme dispositif de modération}
+
+Face à ces défis, les gestionnaires de voirie ont largement recours aux
+\textbf{dispositifs physiques de modération de vitesse} plutôt qu'aux
+seules mesures réglementaires, jugées insuffisamment respectées. Parmi ces
+dispositifs, le ralentisseur (ou dos-d'âne) est le plus répandu en Afrique
+subsaharienne.
+
+\begin{definbox}[Définition — Ralentisseur]
+  Un ralentisseur est un soulèvement transversal de la chaussée, conçu pour
+  obliger mécaniquement les conducteurs à réduire leur vitesse. Il existe
+  plusieurs types morphologiques : le \textbf{dos-d'âne} (profil semi-circulaire,
+  hauteur 10 cm, longueur 4 m), le \textbf{plateau surélevé} (profil
+  trapézoïdal, longueur 4 à 22 m), le \textbf{coussin berlinois} (élément
+  partiel couvrant une seule voie) et la \textbf{bande rugueuse} (série de
+  bossages bas en forme de trapèzes).
+\end{definbox}
+
+Si les ralentisseurs sont efficaces pour réduire la vitesse pratiquée, leur
+déploiement non réglementé crée des problèmes spécifiques :
+
+\begin{itemize}
+  \item Ils sont souvent absents des bases de données cartographiques (GPS,
+  OpenStreetMap), privant les systèmes de navigation d'une information
+  pourtant utile.
+  \item Leur signalisation est fréquemment absente ou dégradée, exposant les
+  conducteurs à des surprises dangereuses, surtout de nuit.
+  \item Leur forme, leur couleur et leur état de conservation varient
+  considérablement selon les quartiers et les villes, rendant leur identification
+  visuelle non triviale même pour un conducteur humain.
+\end{itemize}
+
+C'est précisément ce dernier point qui motive l'approche par apprentissage
+profond : concevoir un algorithme capable d'apprendre automatiquement, à
+partir d'exemples, les caractéristiques visuelles communes à tous les
+ralentisseurs malgré leur diversité apparente.
+
+\subsection{Positionnement du problème dans le champ de la vision par ordinateur}
+
+La détection d'un ralentisseur dans une image est formellement un problème
+de \textbf{détection d'objets} (\textit{object detection}). Ce problème
+se distingue de la simple \textit{classification d'image} (qui répond à
+la question : \textit{y a-t-il un ralentisseur dans cette image ?}) en ce
+qu'il exige également de localiser l'objet dans l'image, c'est-à-dire de
+fournir les coordonnées de sa boîte englobante (\textit{bounding box}).
+
+La détection d'objets est ainsi une tâche doublement difficile : elle combine
+un problème de classification discrète (quel objet ?) et un problème de
+régression continue (où et quelle taille ?). Les approches classiques de
+traitement d'images, fondées sur des descripteurs manuels comme SIFT ou HOG,
+ont montré leurs limites sur ce type de tâche en raison de leur incapacité
+à généraliser à des variabilités visuelles importantes. L'apprentissage
+profond, en apprenant des représentations hiérarchiques directement depuis
+les données, a révolutionné ce domaine depuis 2012.
+
+\section{Brève histoire de l'apprentissage profond}
+
+Comprendre l'évolution historique de l'apprentissage profond est essentiel
+pour apprécier pourquoi les architectures actuelles sont si performantes et
+pour situer les choix techniques de ce mémoire dans leur contexte scientifique.
+
+\subsection{Les origines neurologiques (1943--1960)}
+
+La fascination des ingénieurs et des scientifiques pour le cerveau humain
+est ancienne. À la fin du XIX\textsuperscript{e} siècle, le neurologue
+Santiago Ramón y Cajal avait décrit avec précision la structure cellulaire
+du cerveau, montrant que celui-ci est composé d'unités discrètes (les
+neurones) interconnectées par des synapses. Cette observation a inspiré
+les premières tentatives de modélisation computationnelle.
+
+En 1943, Warren McCulloch, neurologue, et Walter Pitts, logicien, ont
+proposé le premier modèle mathématique du neurone biologique~\cite{mcculloch1943}.
+Leur neurone formel est une unité de calcul binaire : il reçoit plusieurs
+entrées binaires, leur applique des poids, et émet un signal binaire de
+sortie si et seulement si la somme pondérée dépasse un seuil prédéfini.
+Ce modèle, malgré sa simplicité, était révolutionnaire car il montrait
+qu'une fonction logique arbitraire pouvait être calculée par un réseau de
+tels neurones formels.
+
+En 1958, Frank Rosenblatt a introduit le \textbf{Perceptron}~\cite{rosenblatt1958},
+une évolution cruciale du modèle de McCulloch-Pitts. La nouveauté fondamentale
+du Perceptron résidait dans sa capacité à \textit{apprendre} : ses poids
+n'étaient plus fixés à la main mais ajustés automatiquement à partir d'exemples,
+via une règle d'apprentissage par corrections successives des erreurs. Cette
+capacité d'apprentissage automatique lui a valu un enthousiasme médiatique
+considérable et les premières promesses excessives sur la puissance de l'IA.
+
+Cet enthousiasme a cependant été douché en 1969, lorsque Marvin Minsky et
+Seymour Papert ont démontré rigoureusement dans leur livre \textit{Perceptrons}
+que le modèle était incapable de résoudre des problèmes non-linéairement
+séparables, comme la simple fonction XOR. Cette limitation théorique a
+provoqué ce que les historiens de l'IA appellent le \textbf{premier hiver
+de l'IA} : une réduction drastique des financements et de l'intérêt pour
+les réseaux de neurones, qui a duré près de vingt ans.
+
+\subsection{La renaissance des réseaux multicouches (1986--1998)}
+
+La sortie du tunnel est venue en 1986 avec la redécouverte de l'algorithme
+de \textbf{rétropropagation du gradient} par Rumelhart, Hinton et Williams.
+Cet algorithme permettait d'ajuster les poids de réseaux comportant plusieurs
+couches cachées (les \textit{Multilayer Perceptrons}) en propageant le signal
+d'erreur de la couche de sortie vers les couches d'entrée. Cette avancée a
+levé la limitation théorique identifiée par Minsky et Papert, car des réseaux
+multicouches peuvent approximer n'importe quelle fonction continue (théorème
+universel d'approximation de Cybenko, 1989).
+
+Une des applications les plus emblématiques de cette période est celle de
+Yann LeCun et al.\ en 1998 : LeNet-5, un réseau de neurones convolutif
+capable de reconnaître des chiffres manuscrits~\cite{lecun1998}. LeNet-5
+introduisait déjà les composants fondamentaux des CNN modernes, couches
+convolutives, couches de sous-échantillonnage, couches entièrement connectées, et démontrait pour la première fois l'intérêt du partage de poids pour analyser des images. Cette architecture a été utilisée commercialement par la Bank of America pour la reconnaissance de chèques manuscrits, traitant plus de 10\,\% des chèques en circulation aux États-Unis à la fin des années 1990.
+
+Malgré ce succès, un second ralentissement est survenu dans les années 2000,
+principalement pour des raisons computationnelles : les ordinateurs de
+l'époque manquaient de puissance de calcul pour entraîner des réseaux profonds
+sur de grandes quantités de données.
+
+\subsection{Le tournant profond : AlexNet et l'ère des GPU (2012)}
+
+Le véritable tournant a eu lieu en 2012, lors de la compétition
+\textit{ImageNet Large Scale Visual Recognition Challenge} (ILSVRC),
+qui consistait à classifier correctement 1,2 million d'images en
+1000 catégories. Une équipe de l'Université de Toronto dirigée par
+Geoffrey Hinton a soumis \textbf{AlexNet}~\cite{krizhevsky2012}, un
+CNN profond de 8 couches, qui a réduit le taux d'erreur top-5 de
+26,2\,\% à 15,3\,\%, soit une amélioration relative de plus de 40\,\%
+par rapport aux meilleures approches classiques.
+
+Cette performance spectaculaire a été rendue possible par trois facteurs
+convergents qui constituent encore aujourd'hui les piliers de l'apprentissage
+profond :
+
+\begin{enumerate}
+  \item \textbf{Les GPU} (\textit{Graphics Processing Units}) : initialement
+  conçus pour accélérer le rendu de jeux vidéo, les GPU sont particulièrement
+  adaptés au calcul matriciel massivement parallèle que requiert l'entraînement
+  des réseaux de neurones. AlexNet a été entraîné sur deux GPU NVIDIA GTX 580,
+  ce qui aurait nécessité des semaines sur CPU.
+  \item \textbf{Les grands jeux de données annotés} : ImageNet, constitué de
+  14 millions d'images annotées manuellement en plus de 20\,000 catégories,
+  a fourni la quantité de données d'apprentissage indispensable à la
+  généralisation des réseaux profonds.
+  \item \textbf{Les techniques de régularisation} : AlexNet a popularisé le
+  \textit{dropout} (désactivation aléatoire de neurones pendant l'entraînement)
+  et la ReLU comme fonction d'activation, deux innovations qui ont
+  considérablement amélioré la capacité de généralisation des réseaux profonds.
+\end{enumerate}
+
+Depuis 2012, l'amélioration des performances a été continue et fulgurante.
+Le tableau~\ref{tab:evolution_dl} résume les jalons les plus significatifs
+de cette évolution pour la tâche de détection d'objets, qui est au cœur
+de notre travail.
+
+\begin{table}[H]
+  \centering
+  \caption{Jalons historiques de l'apprentissage profond pour la
+           détection d'objets.}
+  \label{tab:evolution_dl}
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabularx}{\textwidth}{ccXc}
+    \toprule
+    \textbf{Année} & \textbf{Modèle} & \textbf{Contribution principale} &
+    \textbf{Perf.} \\
+    \midrule
+    2012 & AlexNet & Premier CNN profond sur GPU (classification) &
+          15,3\,\% err. \\
+    2014 & R-CNN   & Première détection par CNN + propositions de régions &
+          58,5\,\% mAP \\
+    2015 & Fast R-CNN & Partage des convolutions, gain de vitesse $\times$9 &
+          70,0\,\% mAP \\
+    2015 & Faster R-CNN & Réseau de propositions intégré (RPN) &
+          73,2\,\% mAP \\
+    2016 & YOLO v1 & Détection en une seule passe, 45 FPS &
+          63,4\,\% mAP \\
+    2016 & SSD     & Détection multi-échelles, 59 FPS &
+          74,3\,\% mAP \\
+    2016 & ResNet  & Réseaux résiduels, 152 couches &
+          3,57\,\% err. \\
+    2017 & YOLO v2 & Boîtes d'ancrage, batch norm, 67 FPS &
+          76,8\,\% mAP \\
+    2017 & Mask R-CNN & Segmentation d'instances, RoIAlign &
+          $\approx$79\,\% mAP \\
+    2020 & YOLOv4  & Bag-of-Freebies, CIoU loss &
+          43,5\,\% COCO \\
+    2023 & YOLOv8  & Architecture unifiée, tête découplée &
+          53,9\,\% COCO \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Fondamentaux des réseaux de neurones artificiels}
+
+\subsection{Le neurone artificiel : modèle mathématique}
+
+Le neurone artificiel est l'unité de calcul élémentaire de tout réseau de
+neurones. Son fonctionnement est directement inspiré du neurone biologique,
+mais simplifié à l'extrême pour permettre son traitement mathématique.
+
+Un neurone biologique reçoit des signaux électrochimiques de centaines, voire
+de milliers d'autres neurones via ses dendrites. Ces signaux sont intégrés
+dans le corps cellulaire (soma). Si la somme de ces signaux dépasse un certain
+seuil d'excitation, le neurone génère un signal électrique (le potentiel
+d'action) qui se propage le long de l'axone vers les neurones suivants.
+
+Le neurone artificiel modélise ce fonctionnement de manière algébrique. Il
+est défini par :
+\begin{itemize}
+  \item un vecteur d'entrées $\mathbf{x} = (x_1, x_2, \ldots, x_n) \in \mathbb{R}^n$,
+  représentant les signaux reçus des neurones précédents ou les données brutes~;
+  \item un vecteur de poids synaptiques $\mathbf{w} = (w_1, w_2, \ldots, w_n) \in \mathbb{R}^n$,
+  représentant la force (positive ou négative) de chaque connexion~;
+  \item un biais $b \in \mathbb{R}$, qui joue le rôle d'un seuil d'activation
+  ajustable~;
+  \item une fonction d'activation $f : \mathbb{R} \to \mathbb{R}$, qui introduit
+  la non-linéarité indispensable à la puissance expressive du réseau.
+\end{itemize}
+
+La sortie $y$ du neurone est calculée en deux étapes. D'abord, une combinaison
+linéaire des entrées pondérées :
+\begin{equation}
+  z = \sum_{i=1}^{n} w_i x_i + b = \mathbf{w}^T \mathbf{x} + b
+  \label{eq:pre_activation}
+\end{equation}
+
+Puis l'application de la fonction d'activation :
+\begin{equation}
+  y = f(z) = f\!\left(\mathbf{w}^T \mathbf{x} + b\right)
+  \label{eq:neurone}
+\end{equation}
+
+\begin{remarque}[Rôle du biais]
+  Le biais $b$ est souvent omis dans les descriptions pédagogiques, mais il
+  est essentiel en pratique. Il permet de décaler la courbe de la fonction
+  d'activation le long de l'axe des abscisses, donnant au neurone la liberté
+  de s'activer même lorsque toutes les entrées sont nulles. Sans biais, le
+  neurone serait contraint de produire une sortie nulle pour un vecteur
+  d'entrée nul, ce qui limiterait considérablement la capacité expressive
+  du réseau.
+\end{remarque}
+
+\subsection{Les fonctions d'activation et leur rôle}
+
+La fonction d'activation est le composant qui confère sa puissance au réseau.
+Sans elle, un réseau de neurones multicouche ne serait qu'une composition
+de transformations linéaires, équivalente à une seule transformation linéaire
+— et donc incapable d'apprendre des relations non-linéaires, qui sont la
+règle dans les données réelles. Nous décrivons ici les cinq fonctions
+d'activation les plus importantes, en expliquant leur comportement et leurs
+avantages et inconvénients respectifs.
+
+\paragraph{Fonction Sigmoïde.} La sigmoïde compresse son entrée dans
+l'intervalle $(0, 1)$, ce qui lui confère une interprétation probabiliste
+naturelle :
+\begin{equation}
+  \sigma(z) = \frac{1}{1 + e^{-z}}
+  \label{eq:sigmoide}
+\end{equation}
+Elle est dérivable partout, avec $\sigma'(z) = \sigma(z)(1 - \sigma(z))$.
+Cependant, elle souffre du \textbf{problème de disparition du gradient}
+(\textit{vanishing gradient}) : pour des valeurs de $z$ très grandes ou
+très petites, la dérivée tend vers 0, ce qui empêche la propagation du
+signal d'erreur vers les premières couches lors de l'entraînement de
+réseaux profonds.
+
+\paragraph{Fonction Tangente Hyperbolique (Tanh).} La tanh est une version
+recentrée de la sigmoïde, dont la sortie est dans $(-1, 1)$ :
+\begin{equation}
+  \tanh(z) = \frac{e^z - e^{-z}}{e^z + e^{-z}} = 2\sigma(2z) - 1
+  \label{eq:tanh}
+\end{equation}
+Elle est généralement préférée à la sigmoïde dans les couches cachées car
+sa sortie est centrée en zéro, ce qui améliore la convergence. Elle souffre
+cependant du même problème de disparition du gradient.
+
+\paragraph{Unité Linéaire Rectifiée (ReLU).} La ReLU est, de loin, la fonction
+d'activation la plus utilisée dans les CNN modernes :
+\begin{equation}
+  \text{ReLU}(z) = \max(0, z) =
+  \begin{cases}
+    z & \text{si } z > 0 \\
+    0 & \text{si } z \leq 0
+  \end{cases}
+  \label{eq:relu}
+\end{equation}
+Ses avantages sont multiples. Sa dérivée est soit 0 (pour $z \leq 0$) soit 1
+(pour $z > 0$), ce qui évite la saturation du gradient pour les neurones actifs.
+Son calcul est trivial, une simple comparaison. Elle induit une
+\textit{sparsité} naturelle du réseau : environ 50\,\% des neurones sont
+inactifs à tout moment, ce qui accélère le calcul et réduit le sur-apprentissage.
+
+Son principal défaut est le \textbf{problème du neurone mort} (\textit{dying
+ReLU}) : si un neurone reçoit systématiquement des entrées négatives pendant
+l'entraînement, sa dérivée reste bloquée à 0 et il cesse définitivement
+d'apprendre.
+
+\paragraph{Leaky ReLU.} La Leaky ReLU résout le problème du neurone mort en
+autorisant un petit gradient négatif :
+\begin{equation}
+  \text{LeakyReLU}(z) = \max(\alpha z,\, z) =
+  \begin{cases}
+    z      & \text{si } z > 0 \\
+    \alpha z & \text{si } z \leq 0
+  \end{cases}, \quad \alpha \in [0{,}01;\; 0{,}1]
+  \label{eq:leaky_relu}
+\end{equation}
+
+\paragraph{Softmax.} La Softmax est utilisée exclusivement dans la couche
+de sortie pour les problèmes de classification multi-classe. Elle transforme
+un vecteur de scores bruts $\mathbf{z} = (z_1, \ldots, z_C)$ en une
+distribution de probabilités :
+\begin{equation}
+  \text{Softmax}(z_i) = \frac{e^{z_i}}{\sum_{j=1}^{C} e^{z_j}}, \quad
+  \text{avec } \sum_{i=1}^{C} \text{Softmax}(z_i) = 1
+  \label{eq:softmax}
+\end{equation}
+
+Le tableau~\ref{tab:activations} compare ces fonctions selon leurs
+caractéristiques clés.
+
+\begin{table}[H]
+  \centering
+  \caption{Comparaison des principales fonctions d'activation.}
+  \label{tab:activations}
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabularx}{\textwidth}{lXccl}
+    \toprule
+    \textbf{Nom} & \textbf{Formule} &
+    \textbf{Plage} &
+    \textbf{Gradient saturé} &
+    \textbf{Usage principal} \\
+    \midrule
+    Sigmoïde &
+    $\frac{1}{1+e^{-z}}$ &
+    $(0,1)$ & Oui & Sortie binaire \\[4pt]
+    Tanh &
+    $\frac{e^z-e^{-z}}{e^z+e^{-z}}$ &
+    $(-1,1)$ & Oui & LSTM/couches cachées \\[4pt]
+    ReLU &
+    $\max(0,z)$ &
+    $[0,+\infty)$ & Non ($z>0$) & CNN — couches cachées \\[4pt]
+    Leaky ReLU &
+    $\max(\alpha z, z)$ &
+    $\mathbb{R}$ & Non & CNN profonds \\[4pt]
+    Softmax &
+    $\frac{e^{z_i}}{\sum e^{z_j}}$ &
+    $(0,1)$ & Non & Sortie multi-classe \\[4pt]
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Architecture des réseaux multicouches}
+
+Un réseau de neurones multicouche (\textit{Multilayer Perceptron}, MLP) est
+composé de trois types de couches :
+
+\begin{itemize}
+  \item La \textbf{couche d'entrée} reçoit les données brutes. Pour une
+  image en niveaux de gris de $28 \times 28$ pixels, cette couche comporte
+  $28 \times 28 = 784$ neurones, un par pixel.
+  \item Les \textbf{couches cachées} effectuent les transformations
+  successives qui permettent au réseau d'extraire des représentations de
+  plus en plus abstraites. Un réseau avec $L$ couches cachées est dit
+  \textit{profond} lorsque $L \geq 2$.
+  \item La \textbf{couche de sortie} produit la prédiction finale. Sa
+  structure dépend de la tâche : un neurone pour la régression, $C$ neurones
+  avec Softmax pour une classification en $C$ classes.
+\end{itemize}
+
+L'apprentissage du réseau consiste à trouver les valeurs optimales de tous
+les poids $\mathbf{W}$ et biais $\mathbf{b}$ qui minimisent une
+\textbf{fonction de perte} $\mathcal{L}$ mesurant l'écart entre les
+prédictions du réseau et les étiquettes réelles. Cette minimisation est
+réalisée par l'algorithme de \textbf{descente de gradient stochastique}
+(SGD), selon la règle de mise à jour :
+\begin{equation}
+  \mathbf{W} \leftarrow \mathbf{W} - \eta \cdot \nabla_{\mathbf{W}} \mathcal{L}
+  \label{eq:sgd}
+\end{equation}
+où $\eta$ est le \textit{taux d'apprentissage} (\textit{learning rate}),
+un hyperparamètre crucial qui contrôle l'amplitude des mises à jour.
+
+\section{Imagerie numérique appliquée aux routes}
+
+\subsection{Représentation numérique des images}
+
+Une image numérique en couleur est représentée mathématiquement comme un
+tenseur de dimensions $(H \times W \times C)$, où $H$ est la hauteur en
+pixels, $W$ la largeur et $C$ le nombre de canaux de couleur. Pour les
+images en couleur au format RGB (\textit{Red-Green-Blue}), $C = 3$.
+
+Chaque valeur de pixel $I(i, j, c) \in [0, 255]$ (en entiers non signés
+sur 8 bits, soit uint8) représente l'intensité du canal $c$ au pixel de
+coordonnées $(i, j)$. La valeur 0 correspond au noir total pour ce canal,
+et 255 au blanc total. Une image $640 \times 640$ pixels en RGB contient
+ainsi $640 \times 640 \times 3 = 1\,228\,800$ valeurs entières.
+
+Pour l'apprentissage automatique, ces valeurs sont normalisées dans
+l'intervalle $[0, 1]$ en divisant par 255. Cette normalisation est
+essentielle car elle garantit que toutes les entrées ont la même échelle,
+ce qui stabilise et accélère la convergence du gradient.
+
+\subsection{Caractéristiques visuelles d'un ralentisseur}
+
+D'un point de vue de la vision par ordinateur, un ralentisseur présente
+des caractéristiques visuelles spécifiques que l'algorithme de détection
+doit apprendre à reconnaître. Ces caractéristiques varient cependant
+considérablement selon les conditions d'observation.
+
+\textbf{En conditions diurnes standard}, un ralentisseur se manifeste par :
+une ligne de contraste net entre la chaussée plane et le soulèvement,
+une ombre portée caractéristique sur le côté du dos-d'âne (qui change de
+côté selon l'orientation du soleil), et éventuellement un marquage
+horizontal jaune ou blanc si le ralentisseur est réglementaire.
+
+\textbf{En conditions nocturnes} avec l'éclairage des phares, le ralentisseur
+produit une réflexion spéculaire sur sa face supérieure (face au véhicule),
+créant un gradient de luminosité très caractéristique mais très différent
+de son apparence diurne.
+
+\textbf{En conditions dégradées} (route en latérite, asphalte fissuré,
+après la pluie), la discrimination visuelle entre le ralentisseur et son
+environnement est particulièrement difficile, ce qui justifie le recours
+à un algorithme d'apprentissage capable d'abstraire ces variabilités.
+
+Le tableau~\ref{tab:caract_visuel} synthétise ces observations.
+
+\begin{table}[H]
+  \centering
+  \caption{Caractéristiques visuelles d'un ralentisseur selon les conditions.}
+  \label{tab:caract_visuel}
+  \begin{tabularx}{\textwidth}{lXl}
+    \toprule
+    \textbf{Condition} &
+    \textbf{Caractéristiques visuelles dominantes} &
+    \textbf{Difficulté} \\
+    \midrule
+    Journée ensoleillée &
+    Ombre portée nette, surbrillance sur la face supérieure,
+    contraste texturé entre chaussée et ralentisseur & Faible \\[4pt]
+    Journée nuageuse &
+    Contraste de texture sans ombre portée, couleurs uniformes & Modérée \\[4pt]
+    Nuit / phares &
+    Réflexion spéculaire intense, gradient de luminosité abrupt,
+    fond très sombre & Élevée \\[4pt]
+    Après pluie &
+    Reflets sur l'asphalte mouillé, réduction des contrastes texturés,
+    eau stagnante dans les ornières & Très élevée \\[4pt]
+    Ralentisseur peint &
+    Bandes jaunes ou blanches bien visibles, marquage standardisé & Faible \\[4pt]
+    Ralentisseur vieilli &
+    Effacement du marquage, uniformisation de la couleur avec l'asphalte,
+    bords arrondis & Très élevée \\[4pt]
+    Route en latérite &
+    Couleur uniforme rougeâtre, contraste de forme plutôt que de texture,
+    ombre portée moins nette & Élevée \\[4pt]
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Cette diversité des conditions justifie deux choix méthodologiques clés de
+notre approche : (1) la constitution d'un jeu de données couvrant toutes
+ces conditions, et (2) le recours à une augmentation de données incluant
+des transformations photométriques (luminosité, contraste) pour exposer
+le modèle à des conditions d'éclairage variées.
+
+\subsection{Pipeline de prétraitement standard}
+
+Avant d'être soumise à un réseau de neurones, chaque image routière suit
+un pipeline de prétraitement standardisé dont les étapes sont les suivantes :
+
+\begin{enumerate}
+  \item \textbf{Chargement et décodage} : l'image est lue depuis le disque
+  au format JPEG ou PNG et convertie en un tableau NumPy de dimensions
+  $(H \times W \times 3)$ (format BGR par défaut avec OpenCV, converti en
+  RGB).
+  \item \textbf{Redimensionnement} : l'image est redimensionnée à la taille
+  d'entrée du réseau ($640 \times 640$ pixels pour YOLOv8) par interpolation
+  bilinéaire, qui préserve les gradients de l'image mieux que
+  l'interpolation au plus proche voisin.
+  \item \textbf{Normalisation} : les valeurs de pixels sont divisées par 255
+  pour les ramener dans $[0, 1]$, puis peuvent être standardisées selon les
+  statistiques du jeu d'entraînement (soustraction de la moyenne, division
+  par l'écart-type).
+  \item \textbf{Conversion en tenseur} : le tableau NumPy est transposé de
+  $(H \times W \times C)$ à $(C \times H \times W)$ — format \textit{channels
+  first} requis par PyTorch — et converti en tenseur.
+\end{enumerate}
+
+\section{Revue des travaux connexes}
+
+\subsection{Critères de sélection}
+
+Notre revue de littérature a été conduite selon trois critères de pertinence :
+(1) la proximité thématique avec notre problème (détection d'objets routiers
+ou d'obstacles physiques) ; (2) la pertinence méthodologique (utilisation de
+CNN et d'apprentissage profond) ; (3) la récence des travaux (publications
+postérieures à 2015 pour refléter l'état de l'art pertinent). Les sources
+consultées incluent les actes des conférences CVPR, ICCV et ECCV, ainsi que
+les préprints ArXiv dans le domaine de la vision par ordinateur.
+
+\subsection{Travaux fondateurs en détection d'objets}
+
+\textbf{Girshick et al.\ (2014) — R-CNN}~\cite{girshick2014} constitue le
+travail fondateur de la détection d'objets par CNN. Les auteurs proposent
+de combiner un algorithme de segmentation visuelle (\textit{Selective Search})
+pour générer $\sim$2000 régions candidates par image, et un CNN pré-entraîné
+sur ImageNet pour classifier chacune de ces régions indépendamment. Malgré
+ses performances supérieures aux approches classiques (58,5\,\% mAP sur
+PASCAL VOC 2010), R-CNN souffre d'un temps d'inférence de 47 secondes par
+image, le rendant inutilisable pour des applications temps réel.
+
+\textbf{Girshick (2015) — Fast R-CNN}~\cite{girshick2015} résout le principal
+goulot d'étranglement de R-CNN en appliquant le CNN \textit{une seule fois}
+sur l'image entière pour produire une carte de caractéristiques partagée.
+Les régions candidates sont ensuite projetées sur cette carte et normalisées
+par une couche de \textit{RoI Pooling}. Cette architecture réduit le temps
+d'entraînement d'un facteur 9 et améliore la précision (70,0\,\% mAP).
+
+\textbf{Ren et al.\ (2015) — Faster R-CNN}~\cite{ren2015} pousse l'intégration
+plus loin en remplaçant l'algorithme \textit{Selective Search} par un
+\textit{Region Proposal Network} (RPN), un réseau auxiliaire entraînable
+qui génère les propositions de régions en partageant les convolutions du
+réseau principal. Cette architecture entièrement entraînable de bout en bout
+atteint 73,2\,\% mAP à 5 FPS, établissant un nouveau standard pour les
+détecteurs à deux niveaux.
+
+\subsection{Vers la détection en temps réel : YOLO et ses concurrents}
+
+\textbf{Redmon et al.\ (2016) — YOLO v1}~\cite{redmon2016} rompt avec
+le paradigme des deux niveaux en reformulant la détection d'objets comme
+un problème de régression unique résolu en une seule passe. L'image est
+divisée en une grille $7 \times 7$, et pour chaque cellule, le réseau prédit
+simultanément les boîtes englobantes et les probabilités de classe. YOLO v1
+atteint 45 FPS (temps réel), avec une précision de 63,4\,\% mAP, inférieure
+à Faster R-CNN mais largement compensée par sa vitesse.
+
+\textbf{Liu et al.\ (2016) — SSD}~\cite{liu2016ssd} améliore la précision
+des détecteurs à un niveau en exploitant des cartes de caractéristiques à
+plusieurs échelles : les couches profondes du réseau, à basse résolution,
+sont adaptées aux grands objets, tandis que les couches plus superficielles,
+à haute résolution, traitent les petits objets. SSD atteint 74,3\,\% mAP
+à 59 FPS, surpassant YOLO v1 sur les deux critères.
+
+\textbf{Lin et al.\ (2017) — RetinaNet}~\cite{lin2017focal} introduit la
+\textit{Focal Loss}, qui résout le déséquilibre de classes caractéristique
+des détecteurs à un niveau (où les cellules de fond, ne contenant aucun
+objet, dominent massivement les exemples d'entraînement). Cette perte pondérée
+atteint 39,1\,\% mAP sur COCO, surpassant tous les détecteurs à deux niveaux
+de l'époque.
+
+\subsection{Synthèse et identification du verrou}
+
+Le tableau~\ref{tab:revue_lit} présente une synthèse critique des travaux
+connexes les plus pertinents pour notre problématique.
+
+\begin{table}[H]
+  \centering
+  \caption{Synthèse des travaux connexes.}
+  \label{tab:revue_lit}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\textwidth}{lXcc}
+    \toprule
+    \textbf{Référence} & \textbf{Approche et contribution} &
+    \textbf{Perf.} & \textbf{Limite} \\
+    \midrule
+    Ren et al.\ \cite{ren2015} &
+    Faster R-CNN, premier détecteur end-to-end &
+    73,2\,\% & Pas temps réel \\[4pt]
+    Liu et al.\ \cite{liu2016ssd} &
+    SSD, multi-échelles, 59 FPS &
+    74,3\,\% & Petits objets \\[4pt]
+    Redmon et al.\ \cite{redmon2016} &
+    YOLOv1, détection unifiée &
+    63,4\,\% & Version obsolète \\[4pt]
+    He et al.\ \cite{he2016} &
+    ResNet, réseaux résiduels très profonds &
+    3,57\,\% err. & Non adapté détection \\[4pt]
+    Bochkovskiy et al.\ \cite{bochkovskiy2020} &
+    YOLOv4, optimisations multiples &
+    43,5\,\% COCO & Dataset généraliste \\[4pt]
+    Bouhaha \cite{bouhaha2023} &
+    Panneaux routiers en Algérie, transfer learning &
+    95\,\% acc. & Non temps réel \\[4pt]
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+L'analyse de ces travaux met en évidence un \textbf{verrou scientifique}
+spécifique : aucun travail publié ne traite explicitement de la détection
+automatique de \textit{ralentisseurs} dans les conditions routières africaines.
+Les datasets et les modèles existants sont calibrés sur des environnements
+européens ou nord-américains, avec une signalisation normalisée et des conditions
+routières très différentes de celles du Burkina Faso. Notre travail comble ce
+manque en proposant un jeu de données adapté et un modèle ajusté à ce contexte
+spécifique.
+
+\section{Conclusion du chapitre}
+
+Ce chapitre a établi le cadre complet du travail : motivations applicatives,
+fondements théoriques des réseaux de neurones, spécificités de l'imagerie
+routière, et positionnement par rapport aux travaux existants. L'analyse de
+la revue de littérature a montré que YOLOv8, le modèle le plus récent et
+performant de la famille YOLO, constitue le candidat naturel pour notre
+problème de détection temps réel. Le chapitre suivant présente en détail
+les mécanismes de fonctionnement des CNN et l'évolution architecturale
+qui a conduit à YOLOv8.
+
+%=================================================================

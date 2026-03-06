@@ -1,0 +1,79 @@
+% =================================================================
+% FICHIER : chapitres/06_conclusion.tex
+% Inclus dans main.tex via \include{chapitres/06_conclusion}
+% NE PAS MODIFIER les commandes egin{document}/nd{document}
+% (elles sont dans main.tex uniquement)
+% =================================================================
+
+\chapter*{Conclusion générale et perspectives}
+\addcontentsline{toc}{chapter}{Conclusion générale et perspectives}
+\markboth{Conclusion générale}{Conclusion générale}
+%=================================================================
+
+\section*{Synthèse des contributions}
+
+Ce mémoire a présenté la conception, l'implémentation et l'évaluation
+d'un système automatique de détection de ralentisseurs routiers fondé
+sur l'architecture d'apprentissage profond YOLOv8. Conduit selon une
+démarche scientifique rigoureuse, ce travail a produit quatre contributions
+originales.
+
+La \textbf{première contribution} est une revue de littérature critique
+couvrant l'évolution de l'apprentissage profond depuis ses origines
+neurologiques jusqu'aux architectures YOLO les plus récentes. Cette
+revue a permis de positionner notre problème dans son contexte scientifique
+et d'identifier YOLOv8n comme l'architecture la mieux adaptée à nos
+contraintes.
+
+La \textbf{deuxième contribution} est la constitution d'un jeu de données
+original de 800 images de ralentisseurs annotées, représentatif des
+conditions routières du Burkina Faso. Ce dataset, organisé en cinq
+scénarios de difficulté croissante, constitue en lui-même une ressource
+réutilisable pour des travaux ultérieurs.
+
+La \textbf{troisième contribution} est le pipeline complet de détection :
+de la préparation des données (augmentation en 8 transformations) à
+l'entraînement optimisé (12 hyperparamètres justifiés) et à l'évaluation
+(5 métriques complémentaires). Ce pipeline est entièrement reproductible
+et documenté.
+
+La \textbf{quatrième contribution} est l'analyse qualitative détaillée
+des succès et des échecs du système, qui identifie trois types d'erreurs
+(FN nocturnes, FP sur routes dégradées, boîtes sous-dimensionnées) et
+suggère des pistes d'amélioration directes.
+
+\section*{Perspectives}
+
+Ce travail ouvre quatre directions de recherche et développement prioritaires.
+
+\paragraph{1.\ Détection vidéo temps réel et cartographie automatique.}
+L'extension du système au traitement de flux vidéo embarqué, couplé à
+la géolocalisation GPS, permettrait la cartographie automatique et
+incrémentale des ralentisseurs sur les routes africaines. Les données
+ainsi collectées pourraient enrichir des plateformes collaboratives
+comme OpenStreetMap, dont la couverture des infrastructures routières
+africaines est encore très incomplète.
+
+\paragraph{2.\ Optimisation pour déploiement embarqué à ressources limitées.}
+La quantification du modèle en représentation entière 8 bits (INT8)
+via TensorRT réduit l'empreinte mémoire d'un facteur 4 (de 3,2 M flottants
+32 bits à moins de 1 Mo) et accélère l'inférence d'un facteur 2--3,
+rendant le déploiement viable sur des processeurs comme le Raspberry Pi 4
+ou la Jetson Nano. Cette optimisation est un prérequis pour une adoption
+à large échelle dans les pays où le coût matériel est un facteur limitant.
+
+\paragraph{3.\ Extension au multi-obstacles et à la segmentation.}
+YOLOv8 supporte nativement les tâches de segmentation d'instances.
+L'extension de notre système à la détection simultanée d'autres obstacles
+routiers — nids-de-poule, passages piétons non signalés, zones de chantier
+— constitue une généralisation directe qui multiplierait l'utilité du système.
+
+\paragraph{4.\ Amélioration des performances nocturnes par fusion de modalités.}
+La combinaison d'une caméra visible (RGB) avec un capteur infrarouge (NIR)
+ou une caméra thermique permettrait d'améliorer significativement les
+performances dans les conditions nocturnes, qui constituent la principale
+limite du système actuel. Des architectures de fusion bi-modale adaptées
+à YOLOv8 ont récemment été proposées dans la littérature et pourraient
+être adaptées à notre contexte.
+
+%=================================================================

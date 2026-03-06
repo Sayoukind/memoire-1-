@@ -1,0 +1,161 @@
+%=================================================================
+%  MÉMOIRE DE MASTER — Sayouba KINDO
+%  Université Nazi BONI — École Supérieure d'Informatique
+%  Gestion du trafic routier : Application de l'apprentissage
+%  profond à la détection de ralentisseurs — 2017/2018
+%=================================================================
+%  FICHIER PRINCIPAL — main.tex
+%  Commande de compilation :
+%    pdflatex main  -->  bibtex main  -->  pdflatex main  -->  pdflatex main
+%=================================================================
+
+\documentclass[12pt, a4paper, oneside]{report}
+
+%-----------------------------------------------------------------
+% PACKAGES
+%-----------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage[top=2.5cm, bottom=2.5cm, left=3.0cm, right=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\nouppercase{\leftmark}}
+\fancyhead[R]{\small\thepage}
+\fancyfoot[C]{\footnotesize Université Nazi BONI — ESI — 2017/2018}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.2pt}
+
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\LARGE\bfseries}
+  {\chaptertitlename\ \thechapter}{12pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{-20pt}{30pt}
+
+\usepackage[dvipsnames]{xcolor}
+\definecolor{bleuUNB}{RGB}{0,70,127}
+\definecolor{grisClair}{RGB}{245,245,245}
+\definecolor{vertFonce}{RGB}{0,100,0}
+
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=period,justification=centering}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{tabularx}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\floatname{algorithm}{Algorithme}
+\renewcommand{\algorithmicif}{\textbf{si}}
+\renewcommand{\algorithmicthen}{\textbf{alors}}
+\renewcommand{\algorithmicend}{\textbf{fin}}
+\renewcommand{\algorithmicfor}{\textbf{pour}}
+\renewcommand{\algorithmicdo}{\textbf{faire}}
+\renewcommand{\algorithmicreturn}{\textbf{retourner}}
+\renewcommand{\algorithmicwhile}{\textbf{tant que}}
+\renewcommand{\algorithmicelsif}{\textbf{sinon si}}
+\renewcommand{\algorithmicelse}{\textbf{sinon}}
+
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{bleuUNB}\bfseries,
+  commentstyle=\color{OliveGreen}\itshape,
+  stringstyle=\color{BrickRed},
+  numbers=left, numberstyle=\tiny\color{gray},
+  stepnumber=1, frame=single,
+  rulecolor=\color{gray!40},
+  backgroundcolor=\color{grisClair},
+  breaklines=true, showstringspaces=false,
+  tabsize=2, language=Python
+}
+
+\usepackage[
+  colorlinks=true,
+  linkcolor=bleuUNB,
+  citecolor=bleuUNB,
+  urlcolor=bleuUNB,
+  pdftitle={Détection de ralentisseurs par apprentissage profond},
+  pdfauthor={Sayouba Kindo}
+]{hyperref}
+
+\usepackage{tocloft}
+\renewcommand{\cfttoctitlefont}{\Large\bfseries}
+\setlength{\cftbeforechapskip}{6pt}
+
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\newtcolorbox{infobox}[1][]{
+  colback=bleuUNB!5, colframe=bleuUNB!60,
+  fonttitle=\bfseries, title={#1}, breakable
+}
+\newtcolorbox{definbox}[1][Définition]{
+  colback=vertFonce!5, colframe=vertFonce!50,
+  fonttitle=\bfseries, title={#1}, breakable
+}
+\newtcolorbox{remarque}[1][Remarque]{
+  colback=orange!5, colframe=orange!60,
+  fonttitle=\bfseries, title={#1}, breakable
+}
+
+\usepackage{cite}
+\usepackage{url}
+\usepackage{emptypage}
+\usepackage{epigraph}
+\usepackage{enumitem}
+\setlist[itemize]{noitemsep,topsep=4pt}
+\setlist[enumerate]{noitemsep,topsep=4pt}
+
+%=================================================================
+\begin{document}
+%=================================================================
+
+%-----------------------------------------------------------------
+% PAGES PRÉLIMINAIRES
+%-----------------------------------------------------------------
+\include{chapitres/00_pages_preliminaires}
+
+%-----------------------------------------------------------------
+% CORPS DU DOCUMENT
+%-----------------------------------------------------------------
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\include{chapitres/01_introduction}
+\include{chapitres/02_chapitre1_etat_art}
+\include{chapitres/03_chapitre2_cnn_yolo}
+\include{chapitres/04_chapitre3_conception}
+\include{chapitres/05_chapitre4_resultats}
+\include{chapitres/06_conclusion}
+
+%-----------------------------------------------------------------
+% BIBLIOGRAPHIE
+%-----------------------------------------------------------------
+\bibliographystyle{plain}
+\bibliography{references}
+
+%-----------------------------------------------------------------
+% ANNEXES
+%-----------------------------------------------------------------
+\appendix
+\include{chapitres/07_annexes}
+
+%=================================================================
+\end{document}
+%=================================================================

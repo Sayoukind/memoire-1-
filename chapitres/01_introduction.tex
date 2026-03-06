@@ -1,0 +1,141 @@
+% =================================================================
+% FICHIER : chapitres/01_introduction.tex
+% Inclus dans main.tex via \include{chapitres/01_introduction}
+% NE PAS MODIFIER les commandes egin{document}/nd{document}
+% (elles sont dans main.tex uniquement)
+% =================================================================
+
+
+%=================================================================
+\chapter*{Introduction générale}
+\addcontentsline{toc}{chapter}{Introduction générale}
+\markboth{Introduction générale}{Introduction générale}
+%=================================================================
+
+\epigraph{\itshape
+  ``Les accidents de la route ne sont pas des accidents — ce sont des
+   événements prévisibles et évitables grâce à une meilleure
+   ingénierie des systèmes.''
+}{--- Rapport OMS sur la sécurité routière mondiale, 2018}
+
+\vspace{0.5cm}
+
+\section*{1.\ Contexte général}
+
+La mobilité routière est l'une des composantes essentielles du développement
+économique et social. Elle permet aux personnes d'accéder aux services de santé,
+à l'éducation, aux marchés et aux opportunités d'emploi. Cependant, cette
+mobilité est associée à un coût humain et économique considérable. L'Organisation
+Mondiale de la Santé (OMS) estime que les accidents de la route causent chaque
+année plus de 1,35 million de décès dans le monde, représentant ainsi la principale
+cause de mortalité chez les personnes âgées de 5 à 29 ans~\cite{pastre2000}.
+
+En Afrique subsaharienne, ce problème est particulièrement aigu. La région
+concentre environ 17\,\% de la mortalité routière mondiale tout en ne représentant
+que 3\,\% du parc automobile global, ce qui traduit un taux de mortalité par
+véhicule enregistré environ six fois supérieur à celui des pays à hauts revenus.
+Le Burkina Faso, comme la plupart des pays de la sous-région, est confronté à
+une urbanisation rapide qui intensifie les flux de trafic sans que les
+infrastructures routières et les systèmes de signalisation n'évoluent à la
+même cadence.
+
+Face à cette réalité, l'installation de \textbf{ralentisseurs} sur les chaussées, aussi appelés dos-d'âne ou coussins berlinois est l'une des mesures de modération de vitesse les plus fréquemment adoptées en milieu urbain africain.
+Ces dispositifs physiques obligent mécaniquement les conducteurs à réduire leur vitesse, réduisant ainsi le risque d'accident en carrefour, à proximité des écoles ou dans les zones résidentielles. Néanmoins, leur prolifération non réglementée, leur absence fréquente des bases de données cartographiques et leur signalisation insuffisante créent de nouveaux problèmes : surprises pour les conducteurs non avertis, dommages mécaniques aux véhicules, et absence totale d'information pour les systèmes de navigation automatique.
+
+\section*{2.\ Motivation technologique}
+
+C'est dans ce contexte que la \textbf{vision par ordinateur} et, plus
+spécifiquement, l'\textbf{apprentissage profond} (\textit{Deep Learning})
+offrent des perspectives technologiques prometteuses. Depuis la victoire
+spectaculaire d'AlexNet au concours ImageNet en 2012, les réseaux de neurones
+convolutifs (CNN) ont progressivement supplanté les approches classiques de
+traitement d'images dans les tâches de classification, de détection et de
+segmentation. Aujourd'hui, des modèles comme YOLOv8 sont capables de détecter
+plusieurs dizaines d'objets de catégories différentes dans une image en moins
+de 25 millisecondes sur un GPU standard, soit bien au-delà du seuil de
+traitement en temps réel (25 images par seconde).
+
+Cette performance ouvre la voie à une application directement pertinente :
+la détection automatique et en temps réel de ralentisseurs à partir d'un
+flux vidéo embarqué dans un véhicule ou sur un drone. Un tel système pourrait
+alimenter automatiquement les bases de données cartographiques, avertir les
+conducteurs à l'avance et contribuer à la sécurité routière de manière proactive.
+
+\section*{3.\ Problématique}
+
+Notre travail se pose la question suivante : \textit{Comment concevoir un
+système de détection automatique de ralentisseurs, fiable et rapide, à partir
+d'images collectées dans les conditions réelles des routes burkinabè, en
+tirant parti des architectures d'apprentissage profond les plus performantes
+de l'état de l'art ?}
+
+Cette problématique se décline en plusieurs sous-questions opérationnelles :
+\begin{itemize}
+  \item Quelle architecture de réseau de neurones convolutifs offre le meilleur
+  compromis entre précision de détection et vitesse d'inférence pour notre cas
+  d'usage ?
+  \item Comment constituer un jeu de données représentatif des conditions
+  routières locales, en quantité et en qualité suffisantes pour entraîner un
+  modèle robuste ?
+  \item Comment évaluer de manière rigoureuse et reproductible les performances
+  du système proposé ?
+\end{itemize}
+
+\section*{4.\ Objectifs}
+
+Ce travail poursuit quatre objectifs complémentaires et progressifs :
+
+\begin{enumerate}
+  \item \textbf{Revue de l'état de l'art} : effectuer une analyse critique des
+  méthodes d'apprentissage profond appliquées à la détection d'objets, des
+  fondements théoriques des réseaux de neurones jusqu'aux architectures YOLO
+  les plus récentes.
+  \item \textbf{Constitution d'un jeu de données} : collecter, annoter et
+  enrichir par augmentation un ensemble d'images de ralentisseurs couvrant
+  la diversité des conditions rencontrées sur le terrain.
+  \item \textbf{Conception et entraînement du système} : configurer, adapter
+  et entraîner un modèle YOLOv8 pour la détection de ralentisseurs, en
+  optimisant ses hyperparamètres.
+  \item \textbf{Évaluation et discussion} : évaluer le système avec les
+  métriques standard de l'état de l'art, analyser qualitativement les
+  succès et les échecs, et comparer les résultats aux travaux existants.
+\end{enumerate}
+
+\section*{5.\ Organisation du mémoire}
+
+Ce mémoire est organisé en quatre chapitres dont la progression reflète
+la démarche scientifique adoptée.
+
+Le \textbf{Chapitre 1} établit le cadre théorique et applicatif du travail.
+Il présente la problématique de la sécurité routière, retrace l'histoire de
+l'apprentissage profond, expose les fondements mathématiques des réseaux de
+neurones artificiels, décrit les spécificités de l'imagerie numérique routière,
+et recense les travaux connexes les plus pertinents. Ce chapitre se conclut
+par l'identification précise du verrou scientifique que ce mémoire cherche à
+lever.
+
+Le \textbf{Chapitre 2} présente en profondeur les architectures CNN et les
+méthodes de détection d'objets. Il décrit le fonctionnement mathématique
+des couches convolutives, de pooling et entièrement connectées, compare
+les grandes familles de détecteurs (deux niveaux vs. un niveau), et analyse
+en détail l'architecture et les évolutions de l'algorithme YOLO de la
+version 1 à la version 8. Il justifie le choix de YOLOv8 comme modèle de
+base de notre système.
+
+Le \textbf{Chapitre 3} est consacré à la conception du système de détection
+proposé. Il décrit la méthodologie de collecte et d'annotation du jeu de
+données, la stratégie d'augmentation, la configuration des hyperparamètres,
+la définition formelle des métriques d'évaluation, et l'algorithme général
+du système sous forme de pseudocode.
+
+Le \textbf{Chapitre 4} présente les résultats expérimentaux, les analyse
+qualitativement et quantitativement à travers cinq scénarios de test, et
+compare les performances obtenues aux travaux de la revue de littérature.
+Une section de discussion identifie les forces, les limites et les axes
+d'amélioration du système.
+
+Une \textbf{conclusion générale} synthétise les contributions du travail
+et propose quatre perspectives de prolongement vers des applications
+concrètes.
+
+%=================================================================

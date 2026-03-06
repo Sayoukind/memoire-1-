@@ -1,0 +1,594 @@
+% =================================================================
+% FICHIER : chapitres/03_chapitre2_cnn_yolo.tex
+% Inclus dans main.tex via \include{chapitres/03_chapitre2_cnn_yolo}
+% NE PAS MODIFIER les commandes egin{document}/nd{document}
+% (elles sont dans main.tex uniquement)
+% =================================================================
+
+\chapter{Détection d'objets par réseaux de neurones convolutifs}
+%=================================================================
+
+\section{Introduction du chapitre}
+
+Le chapitre précédent a présenté les réseaux de neurones dans leur forme
+la plus générale. Ce chapitre entre dans le détail des \textbf{réseaux de
+neurones convolutifs} (CNN), qui sont la classe d'architectures la mieux
+adaptée à l'analyse d'images. Nous expliquons d'abord pourquoi les réseaux
+entièrement connectés échouent sur les images, puis présentons les trois
+types de couches spécifiques aux CNN. Nous décrivons ensuite les grandes
+familles de détecteurs d'objets et analysons en profondeur l'architecture
+YOLOv8.
+
+\section{Pourquoi les CNN pour les images ?}
+
+Les réseaux de neurones entièrement connectés (MLP) présentent trois
+limitations rédhibitoires pour l'analyse d'images.
+
+\textbf{Problème de dimension.} Une image couleur de $640 \times 640$ pixels
+contient $640 \times 640 \times 3 = 1\,228\,800$ valeurs. La première couche
+cachée d'un MLP avec seulement 1000 neurones comporterait donc plus d'un
+\textit{milliard} de poids ($1\,228\,800 \times 1\,000$), ce qui est
+computationnellement prohibitif et engendre un surapprentissage massif.
+
+\textbf{Absence d'invariance spatiale.} Un MLP traite chaque pixel
+indépendamment de ses voisins. Il doit apprendre séparément que « un bord
+horizontal en haut de l'image » et « un bord horizontal en bas de l'image »
+sont la même caractéristique. Une CNN apprend un seul filtre « bord horizontal »
+qui est appliqué partout dans l'image (\textit{partage de poids}).
+
+\textbf{Perte de la structure spatiale.} L'aplatissement de l'image en vecteur
+détruit l'information de voisinage entre pixels, qui est pourtant fondamentale
+pour reconnaître des formes et des textures.
+
+Les CNN résolvent ces trois problèmes grâce à trois mécanismes : la
+\textit{convolution} (qui exploite la structure locale des images), le
+\textit{partage de poids} (qui réduit drastiquement le nombre de paramètres)
+et le \textit{pooling} (qui confère une invariance partielle aux translations).
+
+\section{Les couches fondamentales d'un CNN}
+
+\subsection{La couche convolutive : fonctionnement détaillé}
+
+La couche convolutive est le composant central d'un CNN. Elle réalise
+l'opération mathématique de \textbf{corrélation croisée} entre l'image
+d'entrée et un ensemble de filtres apprenables.
+
+\subsubsection{Définition formelle}
+
+Soit $\mathbf{X} \in \mathbb{R}^{H \times W \times C_{\text{in}}}$ le
+volume d'entrée (image ou sortie d'une couche précédente), et
+$\mathbf{W}^{(k)} \in \mathbb{R}^{K \times K \times C_{\text{in}}}$
+le $k$-ième filtre, pour $k = 1, \ldots, C_{\text{out}}$. La
+$k$-ième \textit{feature map} $\mathbf{F}^{(k)}$ est calculée comme :
+\begin{equation}
+  \mathbf{F}^{(k)}_{i,j} = f\!\left(
+    \sum_{u=0}^{K-1} \sum_{v=0}^{K-1} \sum_{c=0}^{C_{\text{in}}-1}
+    \mathbf{W}^{(k)}_{u,v,c} \cdot \mathbf{X}_{i\cdot s+u,\; j\cdot s+v,\; c}
+    + b^{(k)}
+  \right)
+  \label{eq:conv}
+\end{equation}
+où $s$ est le pas (\textit{stride}), $b^{(k)}$ le biais et $f$ la fonction
+d'activation (ReLU en pratique). Cette opération produit un volume de sortie
+$\mathbf{F} \in \mathbb{R}^{H' \times W' \times C_{\text{out}}}$, avec :
+\begin{equation}
+  H' = \left\lfloor \frac{H + 2p - K}{s} \right\rfloor + 1, \quad
+  W' = \left\lfloor \frac{W + 2p - K}{s} \right\rfloor + 1
+  \label{eq:dim_conv}
+\end{equation}
+où $p$ est la marge de remplissage (\textit{padding}).
+
+\subsubsection{Interprétation des filtres}
+
+Chaque filtre $\mathbf{W}^{(k)}$ joue le rôle d'un \textbf{détecteur de
+motif} : il produit une réponse élevée aux positions $(i, j)$ où l'image
+présente un motif similaire au filtre, et une réponse faible (ou nulle
+après ReLU) ailleurs.
+
+Dans les premières couches d'un CNN profond, les filtres apprennis
+correspondent à des primitives visuelles de bas niveau : \textit{bords
+orientés} (horizontal, vertical, diagonal), \textit{fréquences spatiales},
+\textit{couleurs}. Dans les couches profondes, les filtres capturent des
+motifs de plus en plus complexes et sémantiquement signifiants : textures,
+parties d'objets, formes caractéristiques. C'est cette hiérarchie de
+représentations qui confère aux CNN leur pouvoir de généralisation.
+
+\subsubsection{Paramètres clés de la convolution}
+
+\begin{description}[leftmargin=2cm]
+  \item[Taille du filtre $K$.] Les filtres $3 \times 3$ sont aujourd'hui
+  le standard industriel, car deux convolutions $3 \times 3$ empilées ont
+  le même champ réceptif qu'une convolution $5 \times 5$, pour un nombre
+  de paramètres inférieur ($2 \times 9 = 18$ contre $25$) et une non-linéarité
+  supplémentaire.
+  \item[Pas (\textit{stride}) $s$.] Un pas $s = 1$ produit un volume de
+  sortie de même taille spatiale que l'entrée (avec padding approprié).
+  Un pas $s = 2$ divise la résolution spatiale par 2, remplaçant avantageusement
+  une couche de pooling dans certaines architectures modernes.
+  \item[Padding $p$.] Le \textit{zero-padding} (ajout de lignes et colonnes
+  de zéros en bordure) permet de contrôler la taille de sortie et d'éviter
+  que les pixels en bordure ne contribuent moins que les pixels centraux
+  aux représentations apprises.
+  \item[Nombre de filtres $C_{\text{out}}$.] Ce paramètre contrôle la richesse
+  des représentations extraites : davantage de filtres permettent de détecter
+  davantage de types de motifs, au prix d'un plus grand nombre de paramètres.
+\end{description}
+
+\subsection{La couche de pooling : sous-échantillonnage et invariance}
+
+La couche de pooling réalise un \textbf{sous-échantillonnage} des feature
+maps, réduisant leur résolution spatiale tout en préservant les informations
+les plus saillantes. Elle joue deux rôles complémentaires : réduire la
+dimension du problème (et donc le nombre de paramètres des couches suivantes)
+et conférer au réseau une invariance partielle aux petites translations spatiales.
+
+\paragraph{Max Pooling.} L'opération de max pooling consiste à sélectionner
+la valeur maximale dans chaque fenêtre de taille $p \times p$ balayant la
+feature map avec un pas $s$ :
+\begin{equation}
+  \mathbf{P}_{i,j} = \max_{\substack{0 \leq u < p \\ 0 \leq v < p}}
+  \mathbf{F}_{i \cdot s + u,\; j \cdot s + v}
+  \label{eq:maxpool}
+\end{equation}
+Le max pooling conserve la valeur d'activation la plus forte dans chaque
+fenêtre, ce qui revient à retenir l'information sur la \textit{présence}
+du motif détecté par le filtre, indépendamment de sa position précise dans
+la fenêtre. C'est cette propriété qui confère l'invariance aux petites
+translations.
+
+\paragraph{Average Pooling.} L'average pooling calcule la moyenne des
+activations dans chaque fenêtre. Il est moins utilisé que le max pooling
+dans les couches intermédiaires, mais est souvent employé dans la dernière
+couche (\textit{Global Average Pooling}) pour réduire chaque feature map
+à une valeur scalaire avant la couche de classification.
+
+\begin{remarque}[Max Pooling vs.\ Strided Convolution]
+  Les architectures CNN modernes, y compris YOLOv8, tendent à remplacer
+  les couches de max pooling par des couches convolutives avec pas $s = 2$.
+  Cette substitution est avantageuse car elle permet au réseau d'apprendre
+  \textit{comment} sous-échantillonner de manière optimale, plutôt que
+  d'imposer une règle fixe (le maximum). En pratique, cela améliore
+  légèrement les performances au prix d'un léger surcoût en paramètres.
+\end{remarque}
+
+\subsection{La couche entièrement connectée et la régularisation}
+
+\subsubsection{Rôle de la couche FC}
+
+La couche entièrement connectée (\textit{Fully Connected}, FC) assemble
+toutes les représentations spatiales extraites par les couches convolutives
+en un vecteur de caractéristiques global, à partir duquel la prédiction
+finale est produite. Elle opère comme un MLP standard sur le vecteur aplati
+de la dernière feature map.
+
+Mathématiquement, si $\mathbf{h} \in \mathbb{R}^{d}$ est le vecteur aplati
+d'entrée, la sortie $\mathbf{y} \in \mathbb{R}^{C}$ de la couche FC est :
+\begin{equation}
+  \mathbf{y} = f\!\left(\mathbf{W} \cdot \mathbf{h} + \mathbf{b}\right),
+  \quad \mathbf{W} \in \mathbb{R}^{C \times d}
+  \label{eq:fc}
+\end{equation}
+
+\subsubsection{Dropout : la technique de régularisation centrale}
+
+La couche FC, par son grand nombre de connexions ($C \times d$ poids),
+est particulièrement sujette au surapprentissage. Le \textbf{dropout},
+proposé par Hinton et al.\ en 2012, est la technique de régularisation
+la plus efficace pour contrer ce phénomène~\cite{goodfellow2016}.
+
+Lors de l'entraînement, chaque neurone de la couche FC est désactivé
+(mise à zéro de sa sortie) indépendamment avec une probabilité $p$,
+typiquement $p = 0{,}5$. Le réseau apprend ainsi à ne pas s'appuyer
+exclusivement sur un sous-ensemble de neurones, ce qui force des
+représentations plus robustes et redondantes.
+
+Formellement, pour un neurone $i$, on tire un masque binaire
+$m_i \sim \text{Bernoulli}(1-p)$, et la sortie masquée est :
+\begin{equation}
+  \tilde{h}_i = m_i \cdot h_i
+  \label{eq:dropout}
+\end{equation}
+Lors de l'inférence, le dropout est désactivé et les sorties sont
+multipliées par $(1-p)$ pour compenser l'effet de scaling.
+
+\section{Architecture CNN : vue d'ensemble}
+
+Un CNN complet pour la classification d'images suit généralement la
+structure suivante :
+
+\begin{equation}
+  \underbrace{\text{Conv} \to \text{ReLU} \to \text{Pool}}_{\text{bloc convolutif}} \to
+  \cdots \to
+  \underbrace{\text{Conv} \to \text{ReLU} \to \text{Pool}}_{\text{bloc convolutif}} \to
+  \underbrace{\text{FC} \to \text{ReLU}}_{\text{couche cachée FC}} \to
+  \underbrace{\text{FC} \to \text{Softmax}}_{\text{sortie}}
+\end{equation}
+
+La partie convolutive (les blocs Conv-ReLU-Pool) constitue
+l'\textbf{extracteur de caractéristiques} (\textit{feature extractor}) :
+elle transforme l'image brute en représentations sémantiques de plus en plus
+abstraites. La partie entièrement connectée constitue le
+\textbf{classificateur} : elle produit la prédiction finale à partir de
+ces représentations.
+
+Cette séparation fonctionnelle est fondamentale pour comprendre la notion
+de \textbf{transfert d'apprentissage} (\textit{transfer learning}) :
+un réseau pré-entraîné sur un large dataset (ImageNet, COCO) a déjà
+appris une extracteur de caractéristiques généraliste. On peut réutiliser
+cet extracteur et n'entraîner que la tête de classification sur notre
+jeu de données spécifique (les ralentisseurs), économisant ainsi un
+temps d'entraînement considérable et compensant la faible taille de notre
+dataset.
+
+\section{Panorama des détecteurs d'objets modernes}
+
+\subsection{La taxonomie des détecteurs : deux niveaux vs.\ un niveau}
+
+Les détecteurs d'objets modernes se divisent en deux grandes familles selon
+leur pipeline de traitement.
+
+Les \textbf{détecteurs à deux niveaux} (\textit{two-stage detectors}) suivent
+une approche en deux étapes séquentielles : (1) génération de propositions
+de régions candidates (\textit{region proposals}), et (2) classification et
+affinement spatial de ces régions. Cette approche offre en général une
+précision plus élevée, au prix d'une vitesse d'inférence réduite.
+
+Les \textbf{détecteurs à un niveau} (\textit{one-stage detectors}) réalisent
+les deux opérations simultanément en une seule passe sur l'image. Ils
+sacrifient un peu de précision (sur les petits objets notamment) pour
+gagner en vitesse, ce qui les rend adaptés aux applications en temps réel.
+
+\subsection{Détecteurs à deux niveaux : de R-CNN à Mask R-CNN}
+
+\paragraph{R-CNN (2014).} R-CNN~\cite{girshick2014} est la première
+architecture à intégrer des CNN dans un pipeline de détection d'objets.
+Son fonctionnement est le suivant : l'algorithme \textit{Selective Search}
+génère environ 2000 régions candidates par image, en fusionnant itérativement
+des super-pixels similaires. Chaque région est redimensionnée à $227 \times 227$
+pixels et traitée indépendamment par AlexNet pour extraire un vecteur
+de caractéristiques de 4096 dimensions. Ce vecteur est ensuite classifié
+par un SVM binaire par classe (voiture ou non-voiture, piéton ou
+non-piéton, etc.), et la boîte englobante est affinée par régression.
+
+Ce processus est conceptuellement élégant mais computationnellement catastrophique :
+traiter 2000 régions indépendamment multiplie le temps de calcul par 2000.
+Le temps d'inférence de 47 secondes par image rend R-CNN inutilisable en
+temps réel et même peu pratique pour l'entraînement.
+
+\paragraph{Fast R-CNN (2015).} Fast R-CNN~\cite{girshick2015} résout le
+problème de R-CNN par une idée simple mais puissante : plutôt que d'appliquer
+le CNN sur chaque région indépendamment, l'appliquer \textit{une seule fois}
+sur l'image entière pour produire une \textit{carte de caractéristiques partagée}
+(\textit{shared feature map}). Les régions candidates (toujours générées par
+Selective Search) sont ensuite projetées sur cette carte et normalisées à
+une taille fixe par une couche de \textit{RoI Pooling} (\textit{Region of
+Interest Pooling}), avant d'être classifiées par une couche FC.
+
+Cette mutualisation des calculs réduit le temps d'inférence d'un facteur 9
+par rapport à R-CNN (0,32 seconde par image), tout en améliorant la précision
+(70,0\,\% mAP). De plus, Fast R-CNN est entraînable de bout en bout
+(contrairement à R-CNN où le SVM et le régresseur sont entraînés séparément).
+
+\paragraph{Faster R-CNN (2015).} Faster R-CNN~\cite{ren2015} franchit
+l'étape décisive en éliminant le dernier composant externe (Selective Search)
+pour le remplacer par un \textbf{Region Proposal Network} (RPN). Le RPN
+partage la totalité des couches convolutives avec le détecteur principal,
+et génère des propositions de régions en temps quasi-nul. L'architecture
+est entièrement entraînable de bout en bout.
+
+Le RPN fonctionne en glissant une fenêtre de taille $3 \times 3$ sur la
+carte de caractéristiques. En chaque position, il prédit $k$ boîtes d'ancrage
+(\textit{anchor boxes}) de formes prédéfinies (différentes combinaisons de
+ratios et d'échelles) et pour chacune un score binaire (objet / fond) et
+un décalage de régression. Les propositions les mieux scorées sont sélectionnées
+par NMS (\textit{Non-Maximum Suppression}) et transmises au détecteur.
+
+\paragraph{Mask R-CNN (2017).} Mask R-CNN~\cite{he2017} étend Faster R-CNN
+avec une troisième branche de sortie qui prédit, pour chaque région détectée,
+un masque binaire de segmentation. Cette extension permet de réaliser la
+\textit{segmentation d'instances} : distinguer deux objets de même classe
+qui se chevauchent dans l'image. Mask R-CNN introduit également le
+\textit{RoIAlign}, une version améliorée du RoI Pooling qui élimine les
+erreurs d'arrondissement lors de la projection des régions sur la carte
+de caractéristiques.
+
+\subsection{Détecteurs à un niveau}
+
+\paragraph{SSD (2016).} Le \textit{Single Shot MultiBox Detector}~\cite{liu2016ssd}
+est le premier détecteur à un niveau à atteindre des performances compétitives.
+Sa stratégie repose sur l'exploitation de plusieurs couches intermédiaires
+du backbone pour détecter des objets à différentes échelles : les couches
+profondes (à basse résolution) sont utilisées pour les grands objets, les
+couches superficielles (à haute résolution) pour les petits objets. En
+chaque position de chaque couche, SSD prédit des boîtes d'ancrage avec des
+ratios d'aspect prédéfinis. Cette approche multi-échelles lui permet d'atteindre
+74,3\,\% mAP à 59 FPS.
+
+\paragraph{RetinaNet (2017).} RetinaNet~\cite{lin2017focal} est fondé sur
+une observation fondamentale des détecteurs à un niveau : lors de l'entraînement,
+les exemples de fond (cellules de l'image ne contenant pas d'objet) dominent
+massivement les exemples positifs — parfois dans un rapport de 100 000 contre 1.
+Cette \textit{désiquilbre de classes} empêche les détecteurs à un niveau
+d'apprendre efficacement des représentations discriminantes.
+
+Pour y remédier, Lin et al.\ proposent la \textbf{Focal Loss}, une
+modification de la perte d'entropie croisée standard qui pondère
+dynamiquement chaque exemple selon la confiance du modèle à son égard :
+\begin{equation}
+  \mathcal{L}_{\text{focal}}(p_t) = -\alpha_t (1-p_t)^{\gamma} \log(p_t)
+  \label{eq:focal}
+\end{equation}
+Le facteur $(1-p_t)^{\gamma}$ (avec $\gamma > 0$, typiquement $\gamma = 2$)
+réduit la contribution des exemples faciles (fond bien classifié, $p_t
+\approx 1$) et concentre l'apprentissage sur les exemples difficiles
+(objets mal détectés, $p_t \ll 1$). RetinaNet avec Focal Loss surpasse
+Faster R-CNN en précision tout en restant plus rapide.
+
+\subsection{Comparaison synthétique}
+
+\begin{table}[H]
+  \centering
+  \caption{Comparaison des principales familles de détecteurs d'objets.}
+  \label{tab:comparaison_detec}
+  \begin{tabularx}{\textwidth}{llcccl}
+    \toprule
+    \textbf{Modèle} & \textbf{Famille} &
+    \textbf{mAP} & \textbf{FPS} &
+    \textbf{Précision petits obj.} &
+    \textbf{Embarqué} \\
+    \midrule
+    R-CNN      & Two-stage & 58,5\,\% & 0,02 & Bonne & Non \\
+    Fast R-CNN & Two-stage & 70,0\,\% & 3    & Bonne & Non \\
+    Faster R-CNN & Two-stage & 73,2\,\% & 5  & Très bonne & Non \\
+    Mask R-CNN & Two-stage & $\approx$79\,\% & 5 & Très bonne & Non \\
+    SSD        & One-stage & 74,3\,\% & 59   & Modérée & Oui \\
+    RetinaNet  & One-stage & 39,1\,\% COCO & 18 & Bonne & Partiel \\
+    YOLOv4     & One-stage & 43,5\,\% COCO & 65 & Modérée & Oui \\
+    YOLOv8n    & One-stage & 37,3\,\% COCO & 80+ & Bonne & Oui \\
+    YOLOv8l    & One-stage & 52,9\,\% COCO & 23 & Très bonne & Partiel \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{YOLO : architecture et évolutions}
+
+\subsection{Principe fondateur de YOLOv1}
+
+YOLO (\textit{You Only Look Once}), introduit par Redmon et al.\ en
+2016~\cite{redmon2016}, constitue une rupture conceptuelle dans l'approche
+de la détection d'objets. Là où les détecteurs à deux niveaux séparent
+localisation et classification en deux étapes, YOLO les résout
+\textit{simultanément} en un problème de régression unique traité en
+une seule passe sur l'image.
+
+\subsubsection{Grille et prédictions}
+
+L'image d'entrée de taille $448 \times 448$ est divisée en une grille
+$S \times S$ (avec $S = 7$ dans YOLOv1). Chaque cellule $(i, j)$ de
+la grille est responsable de la détection des objets dont le centre se
+trouve dans cette cellule.
+
+Pour chaque cellule, le réseau prédit :
+\begin{itemize}
+  \item $B$ boîtes englobantes, chacune paramétrée par un quintuplet
+  $(x_c, y_c, w, h, c_{\text{obj}})$ :
+  \begin{itemize}
+    \item $x_c, y_c$ : coordonnées du centre de la boîte,
+    \textit{relatives à la cellule} (dans $[0, 1]$)
+    \item $w, h$ : dimensions de la boîte,
+    \textit{relatives à l'image entière} (dans $[0, 1]$)
+    \item $c_{\text{obj}}$ : score de confiance de la présence d'un objet
+  \end{itemize}
+  \item un vecteur de probabilités conditionnelles de classe
+  $\mathbf{p} = (p_1, p_2, \ldots, p_C)$, avec $P(\text{classe}_k
+  \mid \text{objet détecté})$
+\end{itemize}
+
+Le volume de sortie du réseau est donc de taille $S \times S \times (B \times 5 + C)$.
+Pour YOLOv1 avec $S=7$, $B=2$ et $C=20$ classes, cela donne
+$7 \times 7 \times 30 = 1\,470$ valeurs.
+
+Le score de confiance final pour une classe $k$ est :
+\begin{equation}
+  \text{Score}_k = P(\text{classe}_k \mid \text{objet}) \times
+  \text{Pr}(\text{objet}) \times \text{IoU}_{\text{pred}}^{\text{vérité}}
+  \label{eq:yolo_score}
+\end{equation}
+
+\subsubsection{Suppression des non-maxima (NMS)}
+
+Comme plusieurs cellules adjacentes peuvent prédire le même objet,
+une étape de post-traitement — la \textbf{suppression des non-maxima}
+(NMS) — est nécessaire pour ne conserver que la meilleure détection
+par objet. NMS fonctionne comme suit :
+
+\begin{enumerate}
+  \item Trier toutes les prédictions par score décroissant.
+  \item Sélectionner la prédiction de score le plus élevé (vrai positif
+  présumé) et la conserver.
+  \item Supprimer toutes les prédictions dont l'IoU avec la prédiction
+  sélectionnée dépasse un seuil $\theta_{\text{NMS}}$ (typiquement 0,45).
+  \item Répéter les étapes 2--3 sur les prédictions restantes.
+\end{enumerate}
+
+\subsection{Évolutions de YOLOv1 à YOLOv8}
+
+La famille YOLO a connu une évolution rapide et continue depuis 2016.
+Le tableau~\ref{tab:yolo_evol} résume les contributions principales de
+chaque version.
+
+\begin{table}[H]
+  \centering
+  \caption{Évolutions architecturales de la famille YOLO.}
+  \label{tab:yolo_evol}
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabularx}{\textwidth}{clXc}
+    \toprule
+    \textbf{Version} & \textbf{Année} &
+    \textbf{Innovations principales} &
+    \textbf{mAP (COCO)} \\
+    \midrule
+    YOLOv1 & 2016 &
+    Détection unifiée, grille $7\times7$, 45 FPS~\cite{redmon2016} &
+    N/A (VOC) \\[4pt]
+    YOLOv2 & 2017 &
+    Boîtes d'ancrage ($k$-means sur le dataset), normalisation par lots,
+    backbone Darknet-19, \textit{passthrough layer}~\cite{redmon2017} &
+    N/A (VOC) \\[4pt]
+    YOLOv3 & 2018 &
+    Détection multi-échelles (3 niveaux), backbone Darknet-53
+    (connexions résiduelles), prédiction indépendante par classe &
+    33,0\,\% \\[4pt]
+    YOLOv4 & 2020 &
+    \textit{Bag-of-Freebies} (Mosaic augmentation, CIoU loss, DropBlock),
+    \textit{Bag-of-Specials} (SPP, PAN, Mish activation)~\cite{bochkovskiy2020} &
+    43,5\,\% \\[4pt]
+    YOLOv5 & 2020 &
+    Implémentation PyTorch officielle, AutoAnchor, recherche
+    automatique d'hyperparamètres &
+    50,7\,\% \\[4pt]
+    YOLOv7 & 2022 &
+    \textit{Trainable bag-of-freebies}, ELAN, compound scaling~\cite{wang2022} &
+    56,8\,\% \\[4pt]
+    YOLOv8 & 2023 &
+    Architecture unifiée (détection, segmentation, pose), tête découplée,
+    perte sans ancre, backbone C2f~\cite{jocher2023} &
+    53,9\,\% (YOLOv8l) \\[4pt]
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Architecture détaillée de YOLOv8}
+
+YOLOv8 est la version la plus récente et la plus versatile de la famille YOLO,
+développée par Ultralytics en 2023~\cite{jocher2023}. Elle introduit plusieurs
+innovations architecturales importantes par rapport à ses prédécesseurs.
+
+\subsubsection{Backbone : CSPDarkNet avec blocs C2f}
+
+Le backbone est la partie du réseau responsable de l'extraction des
+représentations hiérarchiques de l'image d'entrée. YOLOv8 utilise un
+backbone de type \textit{Cross Stage Partial} (CSP), organisé en une
+série de blocs C2f (\textit{Cross Stage Partial with 2 bottlenecks}).
+
+Le bloc C2f divise le flux de données en deux chemins parallèles. L'un
+passe par une série de couches \textit{bottleneck} (qui réduisent puis
+restaurent le nombre de canaux) pour extraire des représentations profondes.
+L'autre constitue un chemin résiduel direct. Les deux flux sont ensuite
+concaténés, permettant au gradient de se propager à la fois par les
+transformations profondes et par le chemin court, atténuant le problème
+de la disparition du gradient dans les réseaux très profonds.
+
+\subsubsection{Neck : FPN + PAN}
+
+Le Neck (\textit{cou} du réseau) est responsable de la fusion
+des informations provenant de différentes profondeurs du backbone.
+YOLOv8 utilise une combinaison de \textit{Feature Pyramid Network}
+(FPN) et de \textit{Path Aggregation Network} (PAN).
+
+La \textbf{FPN} propage les informations des couches profondes (riches
+sémantiquement, mais pauvres spatialement) vers les couches superficielles
+(riches spatialement mais pauvres sémantiquement), par un chemin
+\textit{top-down} d'interpolation bilinéaire et de concaténation.
+
+Le \textbf{PAN} ajoute un chemin \textit{bottom-up} complémentaire,
+propageant les informations de localisation fine des couches superficielles
+vers les couches profondes. La combinaison FPN + PAN assure que chaque
+niveau de la pyramide bénéficie à la fois d'une riche sémantique et
+d'une information de localisation précise.
+
+Cette fusion multi-échelles permet à YOLOv8 de détecter efficacement
+des objets de tailles très différentes dans la même image : les grands
+ralentisseurs vus de loin, les petits casse-vitesses proches d'un mur,
+ou les portions partiellement visibles d'un plateau surélevé.
+
+\subsubsection{Head : tête découplée sans ancre}
+
+La tête (\textit{head}) de YOLOv8 introduit deux innovations majeures
+par rapport à YOLOv5 :
+
+\textbf{Tête découplée} (\textit{decoupled head}) : au lieu d'utiliser
+une seule branche pour prédire simultanément la localisation et la
+classification, YOLOv8 utilise deux branches parallèles et indépendantes
+pour ces deux tâches. Cette séparation améliore les performances car
+les gradients de ces deux tâches — objectifs différents — n'interfèrent
+plus dans les couches partagées.
+
+\textbf{Détection sans ancre} (\textit{anchor-free}) : YOLOv8 abandonne
+complètement le concept de boîtes d'ancrage pré-définies (\textit{anchor
+boxes}), qui nécessitaient un calcul de $k$-means sur le dataset et dont
+le choix impactait significativement les performances. Au lieu de cela,
+YOLOv8 prédit directement les coordonnées de la boîte englobante (sous
+forme de \textit{distance depuis le centre du point} de la grille) sans
+aucune hypothèse a priori sur les formes des boîtes. Pour chaque point
+de grille, la tête prédit :
+\begin{equation}
+  \hat{y} = \left(
+    \underbrace{t_l, t_t, t_r, t_b}_{\text{distances aux 4 bords}},
+    \underbrace{p_1, p_2, \ldots, p_C}_{\text{probabilités de classe}}
+  \right)
+  \label{eq:yolov8_head}
+\end{equation}
+
+Cette approche est à la fois plus simple (pas de réglage d'ancres)
+et plus flexible (peut détecter des objets de n'importe quelle forme).
+
+\subsubsection{Déclinaisons de YOLOv8 par taille}
+
+YOLOv8 est disponible en cinq variantes de taille croissante, offrant
+différents compromis vitesse/précision :
+
+\begin{table}[H]
+  \centering
+  \caption{Déclinaisons de YOLOv8 selon la taille.}
+  \label{tab:yolov8_variants}
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Variante} & \textbf{Paramètres} &
+    \textbf{mAP$^{50-95}$ (COCO)} & \textbf{FPS (GPU)} & \textbf{Usage} \\
+    \midrule
+    YOLOv8n (nano)  &  3,2 M & 37,3\,\% & 80+ & Embarqué \\
+    YOLOv8s (small) & 11,2 M & 44,9\,\% & 70  & Mobile \\
+    YOLOv8m (medium)& 25,9 M & 50,2\,\% & 45  & Serveur léger \\
+    YOLOv8l (large) & 43,7 M & 52,9\,\% & 23  & Serveur \\
+    YOLOv8x (extra) & 68,2 M & 53,9\,\% & 14  & Haute précision \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Justification du choix de YOLOv8n pour notre système}
+
+Au regard des contraintes de notre application — détection temps réel,
+possibilité de déploiement embarqué, jeu de données de taille modérée —
+nous retenons \textbf{YOLOv8n} (la variante nano) comme architecture
+de base de notre système. Ce choix se justifie par trois arguments :
+
+\begin{enumerate}
+  \item \textbf{Performance suffisante pour une seule classe} : notre
+  tâche se limite à la détection d'une seule classe (ralentisseur).
+  Dans ce cas, la complexité d'un modèle large est disproportionnée.
+  YOLOv8n, malgré son faible nombre de paramètres, est capable d'atteindre
+  des mAP très élevées (souvent $> 90\,\%$) sur des problèmes à une seule
+  classe bien représentée dans le jeu de données.
+  \item \textbf{Vitesse temps réel} : YOLOv8n dépasse 80 FPS sur GPU,
+  bien au-delà du seuil de 25 FPS requis pour une application vidéo.
+  Son empreinte mémoire (3,2 M paramètres) le rend également compatible
+  avec un déploiement sur GPU embarqué (Nvidia Jetson Nano, 4 Go RAM).
+  \item \textbf{Transfer learning efficace} : les poids pré-entraînés sur
+  COCO pour YOLOv8n sont publiquement disponibles. Le fine-tuning de ces
+  poids sur notre dataset de ralentisseurs converge en quelques heures
+  seulement sur GPU, contre des jours pour un entraînement from scratch.
+\end{enumerate}
+
+\section{Conclusion du chapitre}
+
+Ce chapitre a présenté en détail les mécanismes fondamentaux des CNN —
+convolution, pooling, dropout — et les grandes familles de détecteurs
+d'objets — de R-CNN à YOLOv8. L'analyse architecturale de YOLOv8
+(backbone C2f, neck FPN+PAN, head découplée sans ancre) a montré pourquoi
+cette architecture représente l'état de l'art en matière de détection temps
+réel. Le choix de YOLOv8n a été argumenté en fonction des contraintes
+spécifiques de notre application. Le chapitre suivant décrit la conception
+concrète du système de détection proposé : données, entraînement, évaluation.
+
+%=================================================================

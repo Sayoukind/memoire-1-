@@ -1,0 +1,193 @@
+% =================================================================
+% FICHIER : chapitres/00_pages_preliminaires.tex
+% Inclus dans main.tex via \include{chapitres/00_pages_preliminaires}
+% NE PAS MODIFIER les commandes egin{document}/nd{document}
+% (elles sont dans main.tex uniquement)
+% =================================================================
+
+%-----------------------------------------------------------------
+% PAGE DE TITRE
+%-----------------------------------------------------------------
+\begin{titlepage}
+  \centering\vspace*{0.3cm}
+  {\normalsize Ministère de l'Enseignement Supérieur, de la
+   Recherche Scientifique et de l'Innovation (MESRSI)}\\[0.3cm]
+  \rule{0.6\linewidth}{0.5pt}\\[0.2cm]
+  {\large \textbf{Université Nazi BONI (UNB)}}\\[0.2cm]
+  \rule{0.6\linewidth}{0.5pt}\\[0.2cm]
+  {\large École Supérieure d'Informatique \textbf{(ESI)}}\\[0.8cm]
+  {\Large\underline{\textsc{Mémoire de Master}}}\\[0.5cm]
+  {\normalsize Année académique 2017/2018}\\[0.8cm]
+  {\normalsize Présenté par :}\\[0.2cm]
+  {\LARGE\bfseries\color{bleuUNB} Sayouba KINDO}\\[1.2cm]
+  \noindent\rule{\linewidth}{2pt}\\[0.4cm]
+  {\huge\bfseries Gestion du trafic routier :}\\[0.3cm]
+  {\LARGE Application de l'apprentissage profond}\\[0.3cm]
+  {\LARGE à la détection de ralentisseurs}\\[0.4cm]
+  \noindent\rule{\linewidth}{2pt}\\[1.5cm]
+  {\normalsize Sous la direction de :}\\[0.3cm]
+  {\large\bfseries Dr.\ Abdoulaye SÉRÉ}\\[0.2cm]
+  {\itshape Enseignant-Chercheur, UFR/ST, Université Nazi Boni}\\[0.5cm]
+  \vfill
+  {\normalsize Bobo-Dioulasso, Burkina Faso}
+\end{titlepage}
+
+%-----------------------------------------------------------------
+% PAGES PRÉLIMINAIRES
+%-----------------------------------------------------------------
+\pagenumbering{roman}
+
+\clearpage\thispagestyle{plain}
+\vspace*{5cm}
+\begin{flushright}
+  \itshape
+  À mes parents, qui ont tout sacrifié\\
+  pour que je puisse un jour tenir\\
+  ce travail entre mes mains.\\[1cm]
+  À tous ceux qui croient que\\
+  la technologie peut améliorer\\
+  la sécurité sur nos routes africaines.
+\end{flushright}
+
+\chapter*{Remerciements}
+\addcontentsline{toc}{chapter}{Remerciements}
+
+Ce mémoire est l'aboutissement de deux années de formation intensive au sein
+de l'École Supérieure d'Informatique de l'Université Nazi Boni. Sa réalisation
+n'aurait été possible sans le concours précieux de nombreuses personnes auxquelles
+je tiens à exprimer toute ma reconnaissance.
+
+Mes premiers remerciements vont au \textbf{Dr.\ Abdoulaye SÉRÉ}, directeur
+de ce mémoire, dont la rigueur scientifique, la disponibilité constante et
+les orientations méthodologiques ont guidé chaque étape de ce travail. Sa
+capacité à transformer mes interrogations en pistes de recherche claires et
+ses retours critiques sur les versions successives de ce document ont été
+d'une valeur inestimable.
+
+J'adresse également ma profonde gratitude aux \textbf{membres du jury} qui
+ont accepté d'évaluer ce travail. Leurs questions et remarques contribueront
+sans aucun doute à l'enrichir et à en renforcer la rigueur.
+
+Ma reconnaissance va aussi à l'\textbf{ensemble du corps enseignant de l'ESI},
+dont la qualité de l'enseignement dispensé tout au long de ma formation a
+constitué le socle sur lequel ce travail a pu être construit. Je pense en
+particulier aux enseignants des modules d'algorithmique, de traitement du
+signal et d'intelligence artificielle, dont les cours ont directement nourri
+les réflexions présentées dans ce mémoire.
+
+Je tiens à remercier chaleureusement mes \textbf{camarades de promotion} pour
+l'entraide quotidienne, les discussions techniques souvent tardives et la
+solidarité manifestée dans les moments difficiles. La dynamique collective
+de notre promotion a été un facteur déterminant dans l'aboutissement de ce
+travail.
+
+Enfin, des remerciements du fond du cœur à ma \textbf{famille}, dont le
+soutien moral et les sacrifices silencieux ont rendu possibles toutes ces
+années d'études.
+
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+
+\noindent\textbf{Titre :} Gestion du trafic routier — Application de
+l'apprentissage profond à la détection de ralentisseurs.\medskip
+
+La sécurité routière représente un défi majeur pour les pays en développement.
+En Afrique subsaharienne, et au Burkina Faso en particulier, les ralentisseurs
+constituent l'un des principaux dispositifs de modération de vitesse en milieu
+urbain. Leur détection automatique à partir d'images est une tâche complexe,
+en raison de la grande variabilité de leur apparence selon les conditions
+d'éclairage, l'angle de prise de vue, l'état de la chaussée et le type
+morphologique du ralentisseur.
+
+Ce mémoire propose un système de détection automatique de ralentisseurs
+fondé sur \textbf{YOLOv8} (\textit{You Only Look Once, version 8}), l'une
+des architectures de réseaux de neurones convolutifs les plus performantes
+actuellement disponibles pour la détection d'objets en temps réel. L'approche
+s'appuie sur quatre piliers complémentaires. Premièrement, la \textit{constitution
+d'un jeu de données original} de 800 images de ralentisseurs annotées,
+spécifiquement collectées dans les conditions routières locales. Deuxièmement,
+l'\textit{augmentation artificielle des données} pour multiplier par quatre
+le volume effectif d'apprentissage et améliorer la robustesse du modèle.
+Troisièmement, l'\textit{optimisation des hyperparamètres} du réseau par
+une procédure de recherche systématique. Quatrièmement, l'\textit{évaluation
+rigoureuse} des performances à l'aide des métriques standardisées de l'état
+de l'art : précision, rappel, F1-score, mAP@50 et IoU.
+
+Les résultats expérimentaux démontrent la faisabilité et la pertinence de
+l'approche et ouvrent des perspectives prometteuses pour son déploiement dans
+des applications embarquées de navigation et de sécurité routière.
+
+\medskip\noindent\textbf{Mots-clés :} apprentissage profond, détection d'objets,
+réseaux de neurones convolutifs, YOLOv8, ralentisseurs, sécurité routière,
+traitement d'images, temps réel.
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+\noindent\textbf{Title:} Road Traffic Management — Application of Deep Learning
+to Speed Bump Detection.\medskip
+
+Road safety is a major challenge in developing countries. In sub-Saharan Africa,
+and particularly in Burkina Faso, speed bumps represent one of the primary traffic
+calming devices in urban areas. Their automatic detection from images is a complex
+task due to the high variability of their visual appearance depending on lighting
+conditions, viewing angle, road surface state, and morphological type.
+
+This thesis proposes an automatic speed bump detection system based on \textbf{YOLOv8}
+(\textit{You Only Look Once, version 8}), one of the most efficient convolutional
+neural network architectures currently available for real-time object detection.
+The approach relies on four complementary pillars: the \textit{construction of an
+original dataset} of 800 annotated speed bump images specifically collected under
+local road conditions; \textit{data augmentation} to quadruple the effective training
+volume and improve model robustness; \textit{hyperparameter optimization} through
+systematic search; and \textit{rigorous performance evaluation} using
+standardized state-of-the-art metrics: precision, recall, F1-score, mAP@50, and IoU.
+
+The experimental results demonstrate the feasibility and relevance of the approach
+and open promising prospects for its deployment in embedded navigation and road
+safety applications.
+
+\medskip\noindent\textbf{Keywords:} deep learning, object detection, convolutional
+neural networks, YOLOv8, speed bumps, road safety, image processing, real-time.
+
+\tableofcontents
+\listoffigures
+\addcontentsline{toc}{chapter}{Table des figures}
+\listoftables
+\addcontentsline{toc}{chapter}{Liste des tableaux}
+
+\chapter*{Liste des abréviations}
+\addcontentsline{toc}{chapter}{Liste des abréviations}
+
+\begin{tabular}{>{\bfseries}p{3.5cm} p{10cm}}
+  ANN   & \textit{Artificial Neural Network} — Réseau de neurones artificiel \\[4pt]
+  BN    & \textit{Batch Normalization} — Normalisation par lots \\[4pt]
+  CNN   & \textit{Convolutional Neural Network} — Réseau de neurones convolutif \\[4pt]
+  COCO  & \textit{Common Objects in Context} — Dataset de référence \\[4pt]
+  CSP   & \textit{Cross Stage Partial} — Architecture de backbone \\[4pt]
+  FN    & Faux Négatif (\textit{False Negative}) \\[4pt]
+  FP    & Faux Positif (\textit{False Positive}) \\[4pt]
+  FPN   & \textit{Feature Pyramid Network} — Réseau pyramidal de caractéristiques \\[4pt]
+  FPS   & \textit{Frames Per Second} — Images par seconde \\[4pt]
+  GPU   & \textit{Graphics Processing Unit} — Processeur graphique \\[4pt]
+  IA    & Intelligence Artificielle \\[4pt]
+  INT8  & Quantification en entiers 8 bits \\[4pt]
+  IoU   & \textit{Intersection over Union} — Intersection sur Union \\[4pt]
+  mAP   & \textit{mean Average Precision} — Précision moyenne sur toutes les classes \\[4pt]
+  NMS   & \textit{Non-Maximum Suppression} — Suppression non maximale \\[4pt]
+  PAN   & \textit{Path Aggregation Network} — Réseau d'agrégation de chemin \\[4pt]
+  ReLU  & \textit{Rectified Linear Unit} — Unité linéaire rectifiée \\[4pt]
+  RoI   & \textit{Region of Interest} — Région d'intérêt \\[4pt]
+  RPN   & \textit{Region Proposal Network} — Réseau de propositions de régions \\[4pt]
+  SGD   & \textit{Stochastic Gradient Descent} — Descente de gradient stochastique \\[4pt]
+  SSD   & \textit{Single Shot MultiBox Detector} \\[4pt]
+  TL    & \textit{Transfer Learning} — Apprentissage par transfert \\[4pt]
+  TP    & Vrai Positif (\textit{True Positive}) \\[4pt]
+  YOLO  & \textit{You Only Look Once} \\[4pt]
+\end{tabular}
+
+%=================================================================
+% CORPS DU DOCUMENT
+%=================================================================
+\pagenumbering{arabic}
+\setcounter{page}{1}

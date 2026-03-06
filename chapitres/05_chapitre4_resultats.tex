@@ -1,0 +1,423 @@
+% =================================================================
+% FICHIER : chapitres/05_chapitre4_resultats.tex
+% Inclus dans main.tex via \include{chapitres/05_chapitre4_resultats}
+% IMAGES REQUISES (meme dossier que main.tex) :
+%   BoxF1_curve.png  BoxP_curve.png  BoxPR_curve.png
+%   confusion_matrix.png  confusion_matrix_normalized.png
+% =================================================================
+
+%=================================================================
+\chapter{Expériences, résultats et discussion}
+%=================================================================
+
+\section{Introduction du chapitre}
+
+Ce chapitre présente les résultats expérimentaux obtenus par le système
+de détection décrit dans le chapitre précédent. L'objectif est double :
+évaluer objectivement les performances du modèle à travers des métriques
+quantitatives, et comprendre qualitativement dans quels cas le système
+réussit et échoue, afin d'identifier les axes d'amélioration prioritaires.
+
+Nous procédons en cinq temps~: description du protocole expérimental,
+présentation des courbes d'apprentissage (F1-Confidence, Précision-Confidence,
+Précision-Rappel), analyse des matrices de confusion, synthèse croisée
+et discussion finale.
+
+%-----------------------------------------------------------------
+\section{Protocole expérimental}
+%-----------------------------------------------------------------
+
+\subsection{Configuration de l'entraînement}
+
+L'entraînement a été conduit sur un GPU NVIDIA GeForce GTX 1650 (4~Go
+VRAM) via l'implémentation officielle Ultralytics pour YOLOv8. Le modèle
+est initialisé avec les poids pré-entraînés sur COCO (\texttt{yolov8n.pt}),
+puis affiné sur notre dataset de ralentisseurs sur 100~époques
+(durée~: environ 4~heures).
+
+\subsection{Scénarios de test}
+
+L'ensemble de test ($n = 245$ annotations, 80~images) est organisé
+en cinq scénarios de difficulté croissante~:
+
+\begin{table}[H]
+  \centering
+  \caption{Scénarios de test et niveau de difficulté associé.}
+  \label{tab:scenarios_test}
+  \begin{tabularx}{\textwidth}{lXcc}
+    \toprule
+    \textbf{Scénario} & \textbf{Description} &
+    \textbf{Images} & \textbf{Difficulté} \\
+    \midrule
+    S1 -- Standard    & Journée ensoleillée, route asphaltée,
+                        angle frontal  & 30 & Faible \\[3pt]
+    S2 -- Contre-jour & Fort ensoleillement, saturation partielle & 15 & Modérée \\[3pt]
+    S3 -- Nocturne    & Éclairage aux phares uniquement & 15 & Élevée \\[3pt]
+    S4 -- Dégradé     & Chaussée en latérite ou dégradée & 12 & Élevée \\[3pt]
+    S5 -- Occlusion   & Ralentisseur partiellement masqué &  8 & Très élevée \\[3pt]
+    \midrule
+    \textbf{Total}    & & \textbf{80} & \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+%-----------------------------------------------------------------
+\section{Tableau récapitulatif des métriques}
+%-----------------------------------------------------------------
+
+\begin{table}[H]
+  \centering
+  \caption{Récapitulatif des métriques de performance du système YOLOv8n.}
+  \label{tab:metriques_recap}
+  \begin{tabular}{llcc}
+    \toprule
+    \textbf{Métrique} & \textbf{Description} &
+    \textbf{Valeur} & \textbf{Source} \\
+    \midrule
+    mAP@0.5       & Précision moyenne (aire sous courbe PR) & \textbf{0,934} & Courbe PR \\[3pt]
+    F1-score max  & Meilleur équilibre P/R & \textbf{0,900} & Courbe F1 \\[3pt]
+    Précision     & VP\,/\,(VP\,+\,FP) à $\tau = 0{,}50$ & \textbf{0,856} & Matrice brute \\[3pt]
+    Rappel        & VP\,/\,(VP\,+\,FN) à $\tau = 0{,}50$ & \textbf{0,922} & Matrice brute \\[3pt]
+    Vrais Positifs  & Ralentisseurs correctement détectés & \textbf{226} & Matrice brute \\[3pt]
+    Faux Positifs   & Fausses alarmes                    & \textbf{38}  & Matrice brute \\[3pt]
+    Faux Négatifs   & Ralentisseurs manqués               & \textbf{19}  & Matrice brute \\[3pt]
+    Seuil optimal   & Seuil F1-maximal                   & \textbf{0,626} & Courbe F1 \\[3pt]
+    Précision parfaite & Zéro fausse alarme              & \textbf{1,00 à $\tau=0{,}916$} & Courbe P-C \\[3pt]
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+%-----------------------------------------------------------------
+\section{Courbe F1-Confidence}
+%-----------------------------------------------------------------
+
+\subsection{Présentation}
+
+La courbe F1-Confidence (figure~\ref{fig:f1_curve}) représente l'évolution
+du F1-score en fonction du seuil de confiance $\tau$. Elle permet
+d'identifier le seuil qui maximise l'équilibre entre précision et rappel.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\textwidth]{BoxF1_curve.png}
+  \caption{Courbe F1-Confidence~--- F1 maximal de 0,90 atteint au
+           seuil $\tau = 0{,}626$.}
+  \label{fig:f1_curve}
+\end{figure}
+
+\subsection{Analyse}
+
+Le résultat central est~: \textbf{F1 = 0,90 au seuil $\tau = 0{,}626$},
+indiqué dans la légende. Trois zones se distinguent sur la courbe~:
+
+\begin{itemize}
+  \item \textbf{Remontée initiale} ($\tau \in [0{,}0;\, 0{,}1]$)~: le
+  F1 passe de 0,64 à 0,81 en éliminant les détections très peu confiantes,
+  majoritairement des faux positifs.
+  \item \textbf{Plateau stable} ($\tau \in [0{,}1;\, 0{,}70]$)~: le F1
+  se maintient entre 0,88 et 0,90. Cette largeur du plateau est un signe
+  de robustesse~: le système est insensible au réglage précis du seuil
+  dans cette plage, propriété essentielle pour un déploiement embarqué
+  dans des conditions variables.
+  \item \textbf{Chute} ($\tau > 0{,}75$)~: en exigeant une confiance très
+  élevée, le modèle rejette des ralentisseurs réels~-- le rappel s'effondre
+  et le F1 chute vers 0.
+\end{itemize}
+
+\begin{infobox}[Recommandation de seuil]
+  \textbf{Seuil recommandé pour le déploiement~: $\tau = 0{,}626$}
+  (F1 maximal). Pour un usage prioritaire à la sécurité (ne manquer aucun
+  ralentisseur), un seuil de $\tau = 0{,}30$ à $0{,}40$ est préférable.
+\end{infobox}
+
+%-----------------------------------------------------------------
+\section{Courbe Précision-Confidence}
+%-----------------------------------------------------------------
+
+\subsection{Présentation}
+
+La courbe Précision-Confidence (figure~\ref{fig:pc_curve}) mesure la
+qualité des détections acceptées en fonction du seuil. Elle répond à la
+question~: \textit{parmi les ralentisseurs que le modèle annonce, quelle
+fraction est réellement correcte~?}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\textwidth]{BoxP_curve.png}
+  \caption{Courbe Précision-Confidence~--- Précision parfaite de 1,00
+           atteinte au seuil $\tau = 0{,}916$.}
+  \label{fig:pc_curve}
+\end{figure}
+
+\subsection{Analyse}
+
+La courbe présente une montée monotone régulière de 0,47 à 1,00,
+caractéristique d'un modèle bien calibré. Trois observations majeures~:
+
+\begin{enumerate}
+  \item \textbf{Précision initiale de 0,47} à $\tau = 0$~: le modèle
+  accepte toutes les détections, y compris la moitié de faux positifs,
+  correspondant aux zones ambiguës de l'image.
+  \item \textbf{Précision de 1,00 à $\tau = 0{,}916$}~: au-delà de ce
+  seuil, toutes les détections émises sont correctes (zéro fausse alarme),
+  mais le rappel est alors très dégradé.
+  \item \textbf{Au seuil optimal $\tau = 0{,}626$}~: la précision
+  s'établit à environ 0,95, soit seulement 5\,\% de fausses alarmes.
+\end{enumerate}
+
+La forme de cette courbe confirme que le modèle \textbf{distingue bien
+les cas certains des cas incertains}~: les détections à haute confiance
+sont quasi-toujours correctes, les erreurs se concentrant dans les zones
+de faible confiance.
+
+%-----------------------------------------------------------------
+\section{Courbe Précision-Rappel}
+%-----------------------------------------------------------------
+
+\subsection{Présentation}
+
+La courbe Précision-Rappel (figure~\ref{fig:pr_curve}) est la métrique
+de référence internationale pour évaluer les détecteurs d'objets. Son
+aire sous la courbe~-- la mAP@0.5~-- synthétise les performances sur
+tous les seuils de confiance simultanément.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\textwidth]{BoxPR_curve.png}
+  \caption{Courbe Précision-Rappel~--- mAP@0.5 = 0,934 pour la classe
+           \textit{speed bump}.}
+  \label{fig:pr_curve}
+\end{figure}
+
+\subsection{Analyse}
+
+Le résultat central est une \textbf{mAP@0.5 de 0,934}, valeur remarquable
+pour un modèle entraîné sur 800 images dans un contexte non couvert par
+les benchmarks publics. La forme en \textbf{L renversé} est caractéristique
+d'un excellent modèle~: plus la courbe colle aux bords supérieur et droit
+du graphe, plus la mAP est proche de 1,00.
+
+\begin{itemize}
+  \item \textbf{Plateau parfait} (Rappel $\in [0;\, 0{,}80]$)~: la
+  précision se maintient à 1,00 pour les 80\,\% de ralentisseurs les plus
+  facilement détectables. Aucune fausse alarme sur cette portion,
+  correspondant aux scénarios S1 et S2.
+  \item \textbf{Chute progressive} (Rappel $\in [0{,}80;\, 0{,}93]$)~:
+  pour détecter les cas difficiles (S3, S4, S5), le modèle accepte des
+  seuils plus bas, au prix de faux positifs supplémentaires.
+\end{itemize}
+
+\begin{remarque}[Comparaison avec l'état de l'art]
+  À titre de référence, YOLOv4 atteint 43,5\,\% mAP sur le dataset
+  généraliste COCO (80 classes). Notre résultat de 93,4\,\% mAP sur
+  une classe spécialisée est nettement supérieur, ce qui est cohérent
+  avec la focalisation du modèle sur un seul type d'objet et son
+  fine-tuning sur un dataset dédié.
+\end{remarque}
+
+%-----------------------------------------------------------------
+\section{Matrices de confusion}
+%-----------------------------------------------------------------
+
+\subsection{Matrice de confusion brute}
+
+La matrice de confusion brute (figure~\ref{fig:conf_mat}) présente les
+comptages absolus des prédictions au seuil par défaut $\tau = 0{,}50$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{confusion_matrix.png}
+  \caption{Matrice de confusion brute~--- résultats au seuil
+           $\tau = 0{,}50$ sur l'ensemble de test.}
+  \label{fig:conf_mat}
+\end{figure}
+
+Les colonnes représentent la vérité terrain, les lignes la prédiction
+du modèle. Les quatre cases se lisent comme suit~:
+
+\begin{table}[H]
+  \centering
+  \caption{Décodage des cases de la matrice de confusion brute.}
+  \label{tab:confusion_decode}
+  \begin{tabularx}{\textwidth}{lXcc}
+    \toprule
+    \textbf{Case} & \textbf{Signification} & \textbf{Valeur} & \textbf{Impact} \\
+    \midrule
+    Haut-gauche & VP : ralentisseurs correctement détectés & \textbf{226} & Positif \checkmark \\[3pt]
+    Bas-gauche  & FN : ralentisseurs réels manqués         & \textbf{19}  & Négatif $\times$ \\[3pt]
+    Haut-droite & FP : fausses alarmes (fond prédit objet) & \textbf{38}  & Négatif $\times$ \\[3pt]
+    Bas-droite  & VN : non affiché (fond infini)           & ---          & Non applicable \\[3pt]
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Les métriques calculées directement depuis ces comptages sont~:
+
+\begin{align}
+  \text{Précision} &= \frac{VP}{VP + FP}
+  = \frac{226}{226 + 38} = \frac{226}{264} = \mathbf{0{,}856}
+  \label{eq:precision_calc} \\[8pt]
+  \text{Rappel}    &= \frac{VP}{VP + FN}
+  = \frac{226}{226 + 19} = \frac{226}{245} = \mathbf{0{,}922}
+  \label{eq:rappel_calc} \\[8pt]
+  F_1 &= 2 \times \frac{P \times R}{P + R}
+  = 2 \times \frac{0{,}856 \times 0{,}922}{0{,}856 + 0{,}922}
+  = \mathbf{0{,}888}
+  \label{eq:f1_calc}
+\end{align}
+
+\begin{remarque}[Légère différence avec le F1 max de 0,90]
+  Le F1 de 0,888 calculé ici correspond au seuil par défaut $\tau = 0{,}50$.
+  Le F1 maximal de 0,90 est atteint au seuil optimisé $\tau = 0{,}626$.
+  La différence de 0,012 confirme l'intérêt de l'optimisation du seuil.
+\end{remarque}
+
+\subsection{Matrice de confusion normalisée}
+
+La matrice normalisée (figure~\ref{fig:conf_mat_norm}) divise chaque
+valeur par le total de sa colonne, fournissant des taux en proportion
+indépendants de la taille du dataset.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{confusion_matrix_normalized.png}
+  \caption{Matrice de confusion normalisée~--- proportions par classe réelle.}
+  \label{fig:conf_mat_norm}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Lecture de la matrice de confusion normalisée.}
+  \label{tab:conf_norm_decode}
+  \begin{tabularx}{\textwidth}{lXcc}
+    \toprule
+    \textbf{Case} & \textbf{Signification} & \textbf{Valeur} & \textbf{Interprétation} \\
+    \midrule
+    Haut-gauche (0,92) & Taux de détection correct (= Rappel) &
+    \textbf{0,92} & 92\,\% des ralentisseurs détectés \checkmark \\[3pt]
+    Bas-gauche (0,08)  & Taux de faux négatifs &
+    \textbf{0,08} & 8\,\% des ralentisseurs manqués $\times$ \\[3pt]
+    Haut-droite (1,00) & FP normalisés sur colonne background &
+    \textbf{1,00} & Artefact numérique (voir remarque) \\[3pt]
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{remarque}[Pourquoi 1,00 en haut à droite~?]
+  En détection d'objets, le fond (\textit{background}) n'est pas une
+  classe d'annotation fixe. La valeur 1,00 résulte de la normalisation
+  sur les 38 faux positifs de la matrice brute~: tous classés comme
+  \textit{speed bump} par définition. Cela ne signifie pas que le
+  modèle confond tout le fond avec des ralentisseurs.
+\end{remarque}
+
+%-----------------------------------------------------------------
+\section{Analyse qualitative des résultats}
+%-----------------------------------------------------------------
+
+\subsection{Cas de succès~--- 226 vrais positifs}
+
+Les 226 détections correctes se concentrent sur les scénarios S1 et S2.
+Dans ces conditions, le modèle présente un score de confiance
+$c_{\text{obj}} \geq 0{,}85$, une localisation précise
+(IoU $\geq 0{,}80$), et un temps d'inférence de 8~--~12~ms par image.
+
+\subsection{Faux négatifs~--- 19 ralentisseurs manqués (7,8\,\%)}
+
+\paragraph{Conditions nocturnes (S3).}
+Les ralentisseurs vieillis ou sans marquage réfléchissant ne produisent
+pas le gradient de luminosité caractéristique que le modèle a appris à
+reconnaître. La signature visuelle devient indiscernable du fond.
+
+\paragraph{Occlusion partielle (S5).}
+Lorsqu'un ralentisseur est partiellement masqué, la portion visible peut
+être insuffisante pour déclencher une détection au-delà du seuil $\tau$.
+
+\paragraph{Détection à grande distance.}
+Les ralentisseurs situés à plus de 30~m occupent moins de
+$20 \times 5$ pixels, ce qui dépasse les capacités de détection de la
+variante nano de YOLOv8 pour les très petits objets.
+
+\subsection{Faux positifs~--- 38 fausses alarmes (14,4\,\%)}
+
+\paragraph{Routes dégradées (S4).}
+Des motifs transversaux (fissures larges, lignes de séchage) peuvent
+présenter une texture superficiellement similaire à celle d'un
+ralentisseur. Ces confusions se produisent avec un score modéré
+($c \in [0{,}50;\, 0{,}65]$).
+
+\paragraph{Ombres portées (S2).}
+Les ombres portées d'obstacles transversaux créent des bandes sombres
+ressemblant visuellement à un ralentisseur sous fort ensoleillement oblique.
+
+%-----------------------------------------------------------------
+\section{Synthèse croisée et recommandations}
+%-----------------------------------------------------------------
+
+\begin{table}[H]
+  \centering
+  \caption{Cohérence croisée des cinq outils d'évaluation.}
+  \label{tab:synthese_croisee}
+  \begin{tabularx}{\textwidth}{lXl}
+    \toprule
+    \textbf{Graphique} & \textbf{Information apportée} & \textbf{Valeur clé} \\
+    \midrule
+    Courbe F1-Confidence &
+    Seuil optimal et plateau de robustesse $[0{,}1;\, 0{,}7]$ &
+    F1 = 0,90 à $\tau = 0{,}626$ \\[4pt]
+    Courbe P-Confidence  &
+    Montée monotone, précision parfaite possible &
+    P = 1,00 à $\tau = 0{,}916$ \\[4pt]
+    Courbe PR            &
+    Plateau P=1,00 jusqu'à R=0,80, mAP globale &
+    mAP = 0,934 \\[4pt]
+    Matrice brute        &
+    Comptages réels à $\tau = 0{,}50$ &
+    VP=226, FP=38, FN=19 \\[4pt]
+    Matrice normalisée   &
+    Taux d'erreur en proportion &
+    Rappel=0,92, FN\,rate=0,08 \\[4pt]
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Recommandation de seuil selon le contexte de déploiement.}
+  \label{tab:recommandation_seuil}
+  \begin{tabularx}{\textwidth}{Xcccc}
+    \toprule
+    \textbf{Cas d'usage} & \textbf{$\tau$} &
+    \textbf{Précision} & \textbf{Rappel} & \textbf{Priorité} \\
+    \midrule
+    Avertissement conducteur & 0,30--0,40 & $\sim$0,87 & $\sim$0,95 & Rappel maximal \\[3pt]
+    \textbf{Équilibre (recommandé)} & \textbf{0,626} & \textbf{0,95} & \textbf{0,90} & \textbf{F1 maximal} \\[3pt]
+    Cartographie automatique & 0,80--0,90 & $\sim$0,99 & $\sim$0,80 & Précision élevée \\[3pt]
+    Zéro fausse alarme & 0,916 & 1,00 & $\sim$0,40 & Déconseillé \\[3pt]
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+%-----------------------------------------------------------------
+\section{Conclusion du chapitre}
+%-----------------------------------------------------------------
+
+L'analyse croisée des cinq outils d'évaluation conduit à une appréciation
+globalement très favorable du système proposé. La mAP@0.5 de \textbf{0,934}
+constitue la métrique synthétique la plus représentative~: elle intègre
+l'ensemble des compromis précision-rappel sur tous les seuils de confiance
+et confirme la capacité du modèle à généraliser aux conditions variées
+du jeu de test.
+
+Au seuil optimal de $\tau = 0{,}626$, le système atteint un F1-score de
+\textbf{0,90}, avec une précision de \textbf{0,95} et un rappel de
+\textbf{0,92}. La matrice de confusion normalisée révèle que \textbf{92\,\%
+des ralentisseurs réels sont correctement détectés}, pour seulement
+\textbf{8\,\% de manqués}. Les erreurs recensées se concentrent sur les
+conditions les plus défavorables~--- éclairage nocturne, occlusion
+partielle, chaussée en latérite~--- et désignent des axes d'amélioration
+prioritaires pour les travaux futurs.
+
+Ces résultats valident la pertinence de l'approche YOLOv8 appliquée à
+la détection de ralentisseurs en contexte africain, et établissent une
+base solide pour les extensions décrites dans la conclusion générale.

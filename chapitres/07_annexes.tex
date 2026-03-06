@@ -1,0 +1,154 @@
+% =================================================================
+% FICHIER : chapitres/07_annexes.tex
+% Inclus dans main.tex via \include{chapitres/07_annexes}
+% NE PAS MODIFIER les commandes egin{document}/nd{document}
+% (elles sont dans main.tex uniquement)
+% =================================================================
+
+%=================================================================
+
+\chapter{Exemples d'images annotées}
+
+\begin{figure}[H]
+\centering
+\fbox{\parbox{0.88\textwidth}{\centering\vspace{2cm}
+  \textit{[Exemples d'images du jeu de données avec boîtes englobantes de vérité terrain}\\
+  \textit{en rouge — à remplacer par les figures réelles après la collecte]}
+\vspace{2cm}}}
+\caption{Exemples d'images annotées issues des cinq scénarios.}
+\label{fig:annot}
+\end{figure}
+
+\chapter{Fichiers de configuration}
+
+\begin{lstlisting}[caption={Fichier \texttt{dataset.yaml} — configuration du dataset.},
+                   label=lst:yaml, language={}]
+# dataset.yaml — Configuration du jeu de donnees YOLOv8
+# Format attendu par Ultralytics YOLOv8
+
+path: /home/user/datasets/ralentisseurs
+
+# Sous-dossiers d'images
+train: images/train
+val:   images/val
+test:  images/test
+
+# Nombre de classes
+nc: 1
+
+# Noms des classes (une seule dans notre cas)
+names:
+  0: ralentisseur
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Script Python d'entraînement — \texttt{train.py}.},
+                   label=lst:train]
+"""
+train.py — Entraînement du detecteur de ralentisseurs avec YOLOv8n
+Auteur : Sayouba Kindo — ESI / Universite Nazi Boni — 2018
+"""
+
+from ultralytics import YOLO
+import torch
+
+# Verification de la disponibilite GPU
+device = 0 if torch.cuda.is_available() else 'cpu'
+print(f"Dispositif utilise : {'GPU' if device == 0 else 'CPU'}")
+
+# Chargement du modele de base avec poids pre-entraines COCO
+model = YOLO('yolov8n.pt')
+
+# Lancement de l'entrainement
+results = model.train(
+    data='dataset.yaml',      # Fichier de configuration du dataset
+    epochs=100,               # Nombre d'epoques
+    imgsz=640,                # Resolution d'entree (640x640)
+    batch=16,                 # Taille du lot (ajuster selon VRAM)
+    lr0=0.01,                 # Taux d'apprentissage initial
+    lrf=0.01,                 # Taux d'apprentissage final (cosinus)
+    momentum=0.937,           # Momentum SGD
+    weight_decay=0.0005,      # Regularisation L2
+    warmup_epochs=3,          # Duree du warm-up
+    device=device,            # GPU (0) ou CPU
+    project='runs/train',     # Dossier de sauvegarde
+    name='ralentisseurs_v1',  # Nom de l'experience
+    save=True,                # Sauvegarder les checkpoints
+    plots=True                # Generer les courbes d'apprentissage
+)
+
+print(f"\n=== Entrainement termine ===")
+print(f"Meilleure mAP@50 : {results.results_dict['metrics/mAP50(B)']:.4f}")
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Script Python d'évaluation — \texttt{evaluate.py}.},
+                   label=lst:eval]
+"""
+evaluate.py — Evaluation du modele entraine sur le jeu de test
+"""
+
+from ultralytics import YOLO
+
+# Chargement du meilleur modele sauvegarde
+model = YOLO('runs/train/ralentisseurs_v1/weights/best.pt')
+
+# Evaluation sur le jeu de test
+metrics = model.val(
+    data='dataset.yaml',
+    split='test',
+    conf=0.50,       # Seuil de confiance
+    iou=0.45         # Seuil NMS
+)
+
+# Affichage des resultats
+print(f"Precision   : {metrics.box.mp:.4f}")
+print(f"Rappel      : {metrics.box.mr:.4f}")
+print(f"F1-score    : {2*metrics.box.mp*metrics.box.mr /
+                       (metrics.box.mp+metrics.box.mr):.4f}")
+print(f"mAP@50      : {metrics.box.map50:.4f}")
+print(f"mAP@50-95   : {metrics.box.map:.4f}")
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Script d'inférence sur une image — \texttt{infer.py}.},
+                   label=lst:infer]
+"""
+infer.py — Detection de ralentisseurs sur une image ou un flux video
+"""
+
+from ultralytics import YOLO
+import cv2
+
+model = YOLO('runs/train/ralentisseurs_v1/weights/best.pt')
+
+# --- Inference sur une image ---
+results = model.predict(
+    source='test_image.jpg',
+    conf=0.50,
+    iou=0.45,
+    save=True         # Sauvegarder l'image avec boites englobantes
+)
+
+for r in results:
+    boxes = r.boxes
+    for box in boxes:
+        x1, y1, x2, y2 = map(int, box.xyxy[0])
+        conf = float(box.conf[0])
+        print(f"Ralentisseur detecte : boite [{x1},{y1},{x2},{y2}], "
+              f"confiance={conf:.2f}")
+
+# --- Inference sur un flux video ---
+cap = cv2.VideoCapture('video_route.mp4')
+while cap.isOpened():
+    ret, frame = cap.read()
+    if not ret:
+        break
+    results = model(frame, conf=0.50, verbose=False)
+    annotated = results[0].plot()
+    cv2.imshow('Detection de ralentisseurs', annotated)
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
+
+cap.release()
+cv2.destroyAllWindows()
+\end{lstlisting}
+
+%=================================================================
